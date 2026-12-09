@@ -1,4 +1,4 @@
-import { buildSystemPrompt } from './schema.js'
+import { buildFallbackPlan, buildSystemPrompt, sanitizePlan } from './schema.js'
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -95,27 +95,42 @@ async function handleAi(request, env, origin) {
   if (prompt.length > MAX_PROMPT) throw new HttpError(400, 'Запрос слишком длинный.')
   const format = body.format === 'vertical' ? 'vertical' : 'wide'
 
-  const { plan, model } = await callModel(prompt, format, env)
-  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) {
-    throw new HttpError(502, 'Модель вернула не JSON-объект.')
-  }
-  if (typeof plan.title !== 'string' || !plan.title.trim()) {
-    throw new HttpError(502, 'В плане модели нет заголовка.')
+  let plan
+  let model = ''
+  let source = 'ai'
+  let warning = ''
+  try {
+    const result = await callModel(prompt, format, env)
+    plan = sanitizePlan(result.plan, prompt, format)
+    model = result.model || ''
+  } catch (error) {
+    console.error('LLM failed, serving fallback plan:', error?.message || error)
+    plan = sanitizePlan(buildFallbackPlan(prompt, format), prompt, format)
+    source = 'fallback'
+    warning = 'ИИ временно недоступен, собран резервный план. Запрос не списан с лимита.'
   }
 
-  const next = {
-    ...record,
-    used: Number(record.used || 0) + 1,
-    lastUsedAt: new Date().toISOString(),
+  let next = record
+  if (source === 'ai') {
+    next = {
+      ...record,
+      used: Number(record.used || 0) + 1,
+      lastUsedAt: new Date().toISOString(),
+    }
+    try {
+      await env.COVERCRAFT_KV.put(`code:${hash}`, JSON.stringify(next))
+    } catch (error) {
+      console.error('KV usage write failed:', error?.message || error)
+    }
   }
-  await env.COVERCRAFT_KV.put(`code:${hash}`, JSON.stringify(next))
 
   return respond(
     {
       plan,
-      rationale: typeof plan.rationale === 'string' ? plan.rationale : '',
-      source: 'ai',
+      rationale: plan.rationale || '',
+      source,
       model,
+      warning,
       remaining: Math.max(0, Number(next.limit || 0) - Number(next.used || 0)),
       limit: Number(next.limit || 0),
     },
@@ -151,7 +166,7 @@ async function callOpenAi(prompt, format, env) {
     ],
   }
 
-  let response = await fetch(`${base}/chat/completions`, {
+  let response = await fetchWithTimeout(`${base}/chat/completions`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${env.OPENAI_API_KEY}`,
@@ -164,7 +179,7 @@ async function callOpenAi(prompt, format, env) {
     const details = await response.text()
     if (/response_format|json_object/i.test(details)) {
       delete payload.response_format
-      response = await fetch(`${base}/chat/completions`, {
+      response = await fetchWithTimeout(`${base}/chat/completions`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${env.OPENAI_API_KEY}`,
@@ -192,7 +207,7 @@ async function callGemini(prompt, format, env) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model,
   )}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`
-  const response = await fetch(endpoint, {
+  const response = await fetchWithTimeout(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -376,14 +391,31 @@ function safeEqual(a, b) {
   return difference === 0
 }
 
+// Fail-open: KV free tier caps daily writes, and a broken counter must not block real users.
 async function rateLimit(env, key, limit) {
-  const minute = Math.floor(Date.now() / 60000)
-  const bucket = `rl:${key}:${minute}`
-  const raw = await env.COVERCRAFT_KV.get(bucket)
-  const count = Number(raw || 0)
-  if (count >= limit) return false
-  await env.COVERCRAFT_KV.put(bucket, String(count + 1), { expirationTtl: 90 })
+  try {
+    const minute = Math.floor(Date.now() / 60000)
+    const bucket = `rl:${key}:${minute}`
+    const raw = await env.COVERCRAFT_KV.get(bucket)
+    const count = Number(raw || 0)
+    if (count >= limit) return false
+    await env.COVERCRAFT_KV.put(bucket, String(count + 1), { expirationTtl: 90 })
+  } catch (error) {
+    console.error('Rate limit KV error:', error?.message || error)
+  }
   return true
+}
+
+const PROVIDER_TIMEOUT_MS = 25000
+
+async function fetchWithTimeout(url, options, timeoutMs = PROVIDER_TIMEOUT_MS) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 function requireKv(env) {
