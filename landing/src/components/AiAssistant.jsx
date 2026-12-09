@@ -3,6 +3,7 @@ import {
   buildLocalPlan,
   getEndpoint,
   getInviteCode,
+  normalizeInviteCode,
   normalizePlan,
   requestAiPlan,
   saveEndpoint,
@@ -47,26 +48,29 @@ export default function AiAssistant({ state, onApply, onOpenTab }) {
   const [result, setResult] = useState(null)
 
   async function generate() {
-    if (!prompt.trim()) {
+    const text = prompt.trim()
+    if (!text) {
       setError('Опишите, какую обложку нужно собрать.')
       return
     }
+    const normalizedCode = normalizeInviteCode(code)
+    setCode(normalizedCode)
     setBusy(true)
     setError('')
     setResult(null)
     try {
       saveEndpoint(endpoint.trim())
-      saveInviteCode(code.trim())
+      saveInviteCode(normalizedCode)
       let data
       if (endpoint.trim()) {
-        if (!code.trim()) throw new Error('Введите инвайт-код доступа к ИИ.')
-        data = await requestAiPlan(prompt.trim(), {
-          code: code.trim(),
+        if (!normalizedCode) throw new Error('Введите инвайт-код доступа к ИИ.')
+        data = await requestAiPlan(text, {
+          code: normalizedCode,
           endpoint: endpoint.trim(),
           format: state.format,
         })
       } else {
-        data = { ...buildLocalPlan(prompt.trim()), source: 'demo' }
+        data = { ...buildLocalPlan(text), source: 'demo' }
       }
       const patch = normalizePlan(data.plan)
       if (!Object.keys(patch).length) {
@@ -80,9 +84,26 @@ export default function AiAssistant({ state, onApply, onOpenTab }) {
         model: data.model || '',
         remaining: data.remaining,
         limit: data.limit,
+        warning: data.warning || '',
       })
     } catch (requestError) {
-      setError(requestError.message || 'Не удалось собрать обложку.')
+      // Не оставляем пользователя без результата: применяем локальный план,
+      // но честно показываем, что случилось с ИИ.
+      const local = buildLocalPlan(text)
+      const patch = normalizePlan(local.plan)
+      if (Object.keys(patch).length) {
+        onApply(patch)
+        setResult({
+          title: patch.title || '',
+          rationale: local.rationale,
+          source: 'demo',
+          model: '',
+          fallback: true,
+          warning: requestError.message || 'ИИ недоступен.',
+        })
+      } else {
+        setError(requestError.message || 'Не удалось собрать обложку.')
+      }
     } finally {
       setBusy(false)
     }
@@ -140,6 +161,7 @@ export default function AiAssistant({ state, onApply, onOpenTab }) {
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => setCode(event.target.value.toUpperCase())}
+            onBlur={() => setCode(normalizeInviteCode(code))}
           />
         </label>
         {showSettings && (
@@ -186,12 +208,24 @@ export default function AiAssistant({ state, onApply, onOpenTab }) {
         <div className="ai__result">
           <div className="ai__result-top">
             <span className="mono ai__source">
-              {result.source === 'demo' ? 'demo' : result.model || 'llm'}
+              {result.fallback
+                ? 'demo · фолбэк'
+                : result.source === 'fallback'
+                  ? 'резервный план'
+                  : result.source === 'demo'
+                    ? 'demo'
+                    : result.model || 'llm'}
             </span>
             {Number.isFinite(result.remaining) && (
               <span className="mono">осталось {result.remaining} из {result.limit}</span>
             )}
           </div>
+          {result.fallback && (
+            <p className="ai__warn">
+              ИИ сейчас недоступен, поэтому применён локальный план. {result.warning}
+            </p>
+          )}
+          {!result.fallback && result.warning && <p className="ai__warn">{result.warning}</p>}
           {result.title && <strong>{result.title}</strong>}
           <p>{result.rationale}</p>
           <div className="ai__result-actions">
@@ -199,7 +233,7 @@ export default function AiAssistant({ state, onApply, onOpenTab }) {
               Открыть типографику →
             </button>
             <button type="button" className="link-btn" onClick={generate} disabled={busy}>
-              Ещё вариант
+              {result.fallback ? 'Повторить с ИИ' : 'Ещё вариант'}
             </button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { adminCreateCode, adminDeleteCode, adminListCodes, adminLogin, adminRevokeCode } from '../lib/admin.js'
 import { getEndpoint } from '../lib/ai.js'
 
@@ -6,7 +6,7 @@ const PASSWORD_KEY = 'covercraft.admin.password.v1'
 
 function readPassword() {
   try {
-    return sessionStorage.getItem(PASSWORD_KEY) || ''
+    return (sessionStorage.getItem(PASSWORD_KEY) || '').trim()
   } catch {
     return ''
   }
@@ -67,35 +67,69 @@ export default function AdminPanel() {
     setCodes(Array.isArray(data.codes) ? data.codes : [])
   }, [password])
 
-  async function login() {
-    if (!password.trim()) {
-      setError('Введите мастер-пароль.')
-      return
-    }
-    setBusy(true)
-    setError('')
-    try {
-      await adminLogin(password.trim())
+  const handleError = useCallback((error, fallback) => {
+    if (error?.status === 401) {
+      setAuthed(false)
+      setCodes([])
       try {
-        sessionStorage.setItem(PASSWORD_KEY, password.trim())
+        sessionStorage.removeItem(PASSWORD_KEY)
       } catch {
         /* приватный режим */
       }
-      setAuthed(true)
-      await loadCodes(password.trim())
-    } catch (loginError) {
-      setError(loginError.message || 'Не удалось войти.')
-    } finally {
-      setBusy(false)
+      setError('Пароль не подошёл или сессия истекла. Войдите заново.')
+      return
     }
-  }
+    setError(error?.message || fallback)
+  }, [])
+
+  const login = useCallback(
+    async (pass = password) => {
+      const value = String(pass || '').trim()
+      if (!value) {
+        setError('Введите мастер-пароль.')
+        return
+      }
+      setBusy(true)
+      setError('')
+      try {
+        await adminLogin(value)
+        try {
+          sessionStorage.setItem(PASSWORD_KEY, value)
+        } catch {
+          /* приватный режим */
+        }
+        setPassword(value)
+        setAuthed(true)
+        await loadCodes(value)
+      } catch (loginError) {
+        if (loginError?.status === 401) {
+          setError('Неверный мастер-пароль. Проверьте раскладку, регистр и пробелы.')
+        } else {
+          setError(loginError?.message || 'Не удалось войти.')
+        }
+      } finally {
+        setBusy(false)
+      }
+    },
+    [password, loadCodes],
+  )
+
+  // Автовход по паролю из этой вкладки: панель открывается сразу после перезагрузки.
+  const didAutoLogin = useRef(false)
+  useEffect(() => {
+    if (!visible || authed || didAutoLogin.current) return
+    const stored = readPassword()
+    if (!stored) return
+    didAutoLogin.current = true
+    login(stored)
+  }, [visible, authed, login])
 
   async function createCode() {
     setBusy(true)
     setError('')
     setCreated(null)
     try {
-      const data = await adminCreateCode(password, {
+      const data = await adminCreateCode(password.trim(), {
         label: label.trim() || 'Без названия',
         limit: Number(limit) || 10,
         expiresInDays: Number(days) || 0,
@@ -104,7 +138,7 @@ export default function AdminPanel() {
       setLabel('')
       await loadCodes()
     } catch (createError) {
-      setError(createError.message || 'Не удалось создать код.')
+      handleError(createError, 'Не удалось создать код.')
     } finally {
       setBusy(false)
     }
@@ -114,10 +148,10 @@ export default function AdminPanel() {
     setBusy(true)
     setError('')
     try {
-      await adminRevokeCode(password, id)
+      await adminRevokeCode(password.trim(), id)
       await loadCodes()
     } catch (revokeError) {
-      setError(revokeError.message || 'Не удалось заблокировать код.')
+      handleError(revokeError, 'Не удалось заблокировать код.')
     } finally {
       setBusy(false)
     }
@@ -127,10 +161,10 @@ export default function AdminPanel() {
     setBusy(true)
     setError('')
     try {
-      await adminDeleteCode(password, id)
+      await adminDeleteCode(password.trim(), id)
       await loadCodes()
     } catch (removeError) {
-      setError(removeError.message || 'Не удалось удалить код.')
+      handleError(removeError, 'Не удалось удалить код.')
     } finally {
       setBusy(false)
     }

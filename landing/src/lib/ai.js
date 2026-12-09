@@ -521,9 +521,33 @@ export function getInviteCode() {
   }
 }
 
+const CODE_SHAPE = /^CC-[A-Z0-9]{4}-[A-Z0-9]{4}$/
+
+/**
+ * Приводит любой ввод к каноническому виду CC-XXXX-XXXX.
+ * Понимает вставку в нижнем регистре, с пробелами, без дефисов и без префикса CC.
+ */
+export function normalizeInviteCode(value) {
+  let raw = String(value || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+  if (!raw) return ''
+  if (raw.length === 10 && raw.startsWith('CC')) raw = raw.slice(2)
+  if (raw.length >= 8) {
+    const core = raw.slice(0, 8)
+    return `CC-${core.slice(0, 4)}-${core.slice(4, 8)}`
+  }
+  return String(value || '').trim().toUpperCase()
+}
+
+export function isValidInviteCode(value) {
+  return CODE_SHAPE.test(normalizeInviteCode(value))
+}
+
 export function saveInviteCode(code) {
   try {
-    if (code) localStorage.setItem(CODE_KEY, code.trim().toUpperCase())
+    const normalized = normalizeInviteCode(code)
+    if (normalized) localStorage.setItem(CODE_KEY, normalized)
     else localStorage.removeItem(CODE_KEY)
   } catch {
     /* приватный режим */
@@ -542,22 +566,75 @@ export function friendlyAiError(status, message) {
 export async function requestAiPlan(prompt, { code, endpoint, format } = {}) {
   const url = normalizeEndpoint(endpoint)
   if (!url) throw new Error('Не задан адрес прокси.')
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Invite-Code': code || '',
-    },
-    body: JSON.stringify({ prompt, format }),
+  let lastError
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await postAiOnce(url, prompt, code, format)
+    } catch (error) {
+      lastError = error
+      if (!error?.retryable || attempt > 0) break
+      await delay(AI_RETRY_DELAY_MS)
+    }
+  }
+  throw lastError || new Error('Не удалось получить ответ ИИ.')
+}
+
+const AI_TIMEOUT_MS = 60000
+const AI_RETRY_DELAY_MS = 600
+
+function delay(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
   })
+}
+
+async function fetchWithTimeout(url, options, timeoutMs) {
+  if (typeof AbortController === 'undefined') return fetch(url, options)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function postAiOnce(url, prompt, code, format) {
+  let response
+  try {
+    response = await fetchWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Invite-Code': normalizeInviteCode(code),
+        },
+        body: JSON.stringify({ prompt, format }),
+      },
+      AI_TIMEOUT_MS,
+    )
+  } catch (networkError) {
+    const error = new Error(
+      networkError?.name === 'AbortError'
+        ? 'Прокси не ответил за минуту. Проверьте соединение и попробуйте снова.'
+        : 'Не удалось связаться с прокси. Проверьте интернет и адрес Worker.',
+    )
+    error.retryable = true
+    throw error
+  }
+
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     const error = new Error(friendlyAiError(response.status, data.error))
     error.status = response.status
+    error.retryable = response.status >= 500 || response.status === 408
     throw error
   }
   if (!data.plan || typeof data.plan !== 'object') {
-    throw new Error('Модель вернула ответ без плана. Попробуйте переформулировать запрос.')
+    const error = new Error('Модель вернула ответ без плана. Попробуйте ещё раз.')
+    error.retryable = true
+    throw error
   }
   return {
     plan: data.plan,
@@ -566,5 +643,6 @@ export async function requestAiPlan(prompt, { code, endpoint, format } = {}) {
     limit: data.limit,
     source: data.source || 'ai',
     model: data.model || '',
+    warning: data.warning || '',
   }
 }
