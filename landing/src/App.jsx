@@ -14,6 +14,7 @@ import Faq from './components/Faq.jsx'
 import FinalCta from './components/FinalCta.jsx'
 import Footer from './components/Footer.jsx'
 import PaywallModal from './components/PaywallModal.jsx'
+import AdminPanel from './components/AdminPanel.jsx'
 import { BASE_STATE, PRESETS } from './lib/presets.js'
 import { loadAccount, saveAccount } from './lib/account.js'
 
@@ -34,13 +35,13 @@ const ANIM_SELECTOR = [
 
 const TICKER = [
   '16:9 и 9:16',
-  'шрифты SIL OFL',
-  'без регистрации',
+  'слои и blend modes',
+  'ИИ-план по JSON',
+  'safe zone YouTube / Shorts / TikTok',
+  'градиентный текст',
   'рендер в браузере',
   'JPEG / PNG до 2 МБ',
-  'пресеты',
   'проверка композиции',
-  '15 ₽ в месяц',
 ]
 
 export default function App() {
@@ -140,6 +141,7 @@ export default function App() {
         onClose={() => setPaywall(null)}
         onActivate={activatePro}
       />
+      <AdminPanel />
     </>
   )
 }

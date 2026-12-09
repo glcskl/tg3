@@ -1,0 +1,209 @@
+import { useState } from 'react'
+import {
+  buildLocalPlan,
+  getEndpoint,
+  getInviteCode,
+  normalizePlan,
+  requestAiPlan,
+  saveEndpoint,
+  saveInviteCode,
+} from '../lib/ai.js'
+
+const EXAMPLES = [
+  {
+    label: 'Крипта · CTR',
+    prompt:
+      'Сделай яркую обложку про заработок на крипте: тёмный город, заголовок большими жёлтыми буквами, сильный контраст и градиент.',
+  },
+  {
+    label: 'Shorts · фитнес',
+    prompt:
+      'Вертикальная обложка для Shorts про тренировки: портрет, кислотно-зелёный заголовок «ТЕЛО ЗА 30 ДНЕЙ», крупная обводка, тёмный низ.',
+  },
+  {
+    label: 'Кино · путешествие',
+    prompt:
+      'Атмосферная кинематографичная обложка о путешествии по северу: горы, антиква, тёплый цвет, мягкая тень, виньетка.',
+  },
+  {
+    label: 'Неон · музыка',
+    prompt:
+      'Ночной неоновый клип: город, холодные тени, розовое свечение вокруг текста, широкий шрифт, заголовок «ПОСЛЕ ПОЛУНОЧИ».',
+  },
+  {
+    label: 'Обзор · чисто',
+    prompt:
+      'Чистая обложка для обучающего видео про нейросети: светлый нейтральный кадр, аккуратная тень, спокойная типографика, без визуального шума.',
+  },
+]
+
+export default function AiAssistant({ state, onApply, onOpenTab }) {
+  const [prompt, setPrompt] = useState('')
+  const [code, setCode] = useState(() => getInviteCode())
+  const [endpoint, setEndpoint] = useState(() => getEndpoint())
+  const [showSettings, setShowSettings] = useState(() => !getEndpoint())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState(null)
+
+  async function generate() {
+    if (!prompt.trim()) {
+      setError('Опишите, какую обложку нужно собрать.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setResult(null)
+    try {
+      saveEndpoint(endpoint.trim())
+      saveInviteCode(code.trim())
+      let data
+      if (endpoint.trim()) {
+        if (!code.trim()) throw new Error('Введите инвайт-код доступа к ИИ.')
+        data = await requestAiPlan(prompt.trim(), {
+          code: code.trim(),
+          endpoint: endpoint.trim(),
+          format: state.format,
+        })
+      } else {
+        data = { ...buildLocalPlan(prompt.trim()), source: 'demo' }
+      }
+      const patch = normalizePlan(data.plan)
+      if (!Object.keys(patch).length) {
+        throw new Error('В ответе не оказалось настроек, которые можно применить.')
+      }
+      onApply(patch)
+      setResult({
+        title: patch.title || '',
+        rationale: data.rationale || 'План применён к редактору.',
+        source: data.source || 'ai',
+        model: data.model || '',
+        remaining: data.remaining,
+        limit: data.limit,
+      })
+    } catch (requestError) {
+      setError(requestError.message || 'Не удалось собрать обложку.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const connected = Boolean(endpoint.trim())
+
+  return (
+    <div className="ai">
+      <div className="ai__intro">
+        <span className="ai__badge mono">{connected ? 'LLM · JSON' : 'DEMO · БЕЗ API'}</span>
+        <p>
+          Опишите идею словами. Ассистент вернёт не картинку, а готовый JSON-план: фон, текст,
+          фильтры, типографику и слои. Редактор сам применит настройки.
+        </p>
+      </div>
+
+      <label className="field">
+        <span>Что собрать</span>
+        <textarea
+          value={prompt}
+          rows={4}
+          maxLength={600}
+          placeholder="Например: яркая обложка про заработок на крипте, тёмный город, жёлтый заголовок крупными буквами, градиент и сильный контраст"
+          onChange={(event) => setPrompt(event.target.value)}
+        />
+      </label>
+
+      <div className="ai__examples">
+        {EXAMPLES.map((example) => (
+          <button
+            key={example.label}
+            type="button"
+            className="ai__example"
+            onClick={() => setPrompt(example.prompt)}
+          >
+            {example.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="ai__access">
+        <div className="ai__access-head">
+          <span className="mono">Доступ</span>
+          <button type="button" className="link-btn" onClick={() => setShowSettings((value) => !value)}>
+            {showSettings ? 'Скрыть настройки' : 'Настроить API'}
+          </button>
+        </div>
+        <label className="field">
+          <span>Инвайт-код</span>
+          <input
+            type="text"
+            value={code}
+            placeholder="CC-XXXX-XXXX"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setCode(event.target.value.toUpperCase())}
+          />
+        </label>
+        {showSettings && (
+          <label className="field">
+            <span>Адрес прокси (Cloudflare Worker)</span>
+            <input
+              type="url"
+              value={endpoint}
+              placeholder="https://covercraft-ai.example.workers.dev/api/ai"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setEndpoint(event.target.value)}
+            />
+          </label>
+        )}
+        <p className="ai__hint mono">
+          {connected
+            ? 'Ключ LLM хранится только в Worker. В браузере — лишь инвайт-код.'
+            : 'Прокси не подключён: работает локальный демо-план. Ключ API в браузер не попадает.'}
+        </p>
+        <button
+          type="button"
+          className="link-btn ai__admin-link"
+          onClick={() => {
+            window.location.hash = '#admin'
+          }}
+        >
+          Админ-панель кодов →
+        </button>
+      </div>
+
+      <button type="button" className="btn btn--solid btn--wide ai__go" onClick={generate} disabled={busy}>
+        {busy ? 'Собираем план…' : connected ? 'Собрать с нейросетью' : 'Собрать демо-план'}
+        <span className="mono btn__size">{connected ? 'JSON → настройки' : 'локально'}</span>
+      </button>
+
+      {error && (
+        <p className="ai__error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {result && (
+        <div className="ai__result">
+          <div className="ai__result-top">
+            <span className="mono ai__source">
+              {result.source === 'demo' ? 'demo' : result.model || 'llm'}
+            </span>
+            {Number.isFinite(result.remaining) && (
+              <span className="mono">осталось {result.remaining} из {result.limit}</span>
+            )}
+          </div>
+          {result.title && <strong>{result.title}</strong>}
+          <p>{result.rationale}</p>
+          <div className="ai__result-actions">
+            <button type="button" className="link-btn" onClick={() => onOpenTab?.('text')}>
+              Открыть типографику →
+            </button>
+            <button type="button" className="link-btn" onClick={generate} disabled={busy}>
+              Ещё вариант
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

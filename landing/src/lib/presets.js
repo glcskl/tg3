@@ -2,6 +2,8 @@ export const FONTS = [
   { id: 'playfair', name: 'Playfair Display', note: 'журнальная антиква' },
   { id: 'unbounded', name: 'Unbounded', note: 'широкий гротеск' },
   { id: 'oswald', name: 'Oswald', note: 'узкий плакатный' },
+  { id: 'cormorant', name: 'Cormorant', note: 'тонкая антиква' },
+  { id: 'golos', name: 'Golos Text', note: 'нейтральный гротеск' },
 ]
 
 export const EFFECTS = [
@@ -10,6 +12,7 @@ export const EFFECTS = [
   { id: 'plate', name: 'Плашка' },
   { id: 'neon', name: 'Свечение' },
   { id: 'auto', name: 'Авто-цвет' },
+  { id: 'flat', name: 'Без эффекта' },
 ]
 
 export const POSITIONS = [
@@ -43,6 +46,172 @@ export const FORMATS = [
   { id: 'vertical', name: 'Вертикаль', ratio: '9:16', w: 1080, h: 1920, note: 'шортсы и рилсы' },
 ]
 
+export const LOOKS = [
+  {
+    id: 'none',
+    name: 'Без фильтра',
+    note: 'Исходный кадр без дополнительной цветокоррекции.',
+    style: {
+      temp: 0,
+      brightness: 1,
+      contrast: 1,
+      saturation: 1,
+      hue: 0,
+      blur: 0,
+      vignette: 0,
+      grain: 0,
+      darken: 0,
+    },
+  },
+  {
+    id: 'youtube',
+    name: 'YouTube CTR',
+    note: 'Плотный контраст, звонкая насыщенность и лёгкое затемнение под текст. Для кликабельных превью.',
+    style: {
+      temp: 0.04,
+      brightness: 1.04,
+      contrast: 1.2,
+      saturation: 1.28,
+      hue: -4,
+      vignette: 0.24,
+      grain: 0.04,
+      darken: 0.36,
+      font: 'unbounded',
+      effect: 'outline',
+      titleColor: '#FFE500',
+      subtitleColor: '#FFF7D6',
+      strokeWidth: 8,
+      strokeColor: '#0C0A08',
+      shadowBlur: 0,
+      shadowOpacity: 0,
+      glowBlur: 0,
+      letterSpacing: -1,
+    },
+  },
+  {
+    id: 'cinema',
+    name: 'Кино',
+    note: 'Тёплые света, приглушённая насыщенность, виньетка и мягкое зерно. Для сторителлинга и документалок.',
+    style: {
+      temp: 0.18,
+      brightness: 0.98,
+      contrast: 1.12,
+      saturation: 0.82,
+      hue: 2,
+      vignette: 0.42,
+      grain: 0.12,
+      darken: 0.26,
+      font: 'oswald',
+      effect: 'plate',
+      titleColor: '#FBF7EF',
+      subtitleColor: '#FBF7EF',
+      strokeWidth: 0,
+      shadowBlur: 0,
+      glowBlur: 0,
+      letterSpacing: 1,
+    },
+  },
+  {
+    id: 'neon',
+    name: 'Неон',
+    note: 'Холодные тени, электрический свет и свечение вокруг текста. Для музыки, стримов и технологий.',
+    style: {
+      temp: -0.2,
+      brightness: 0.96,
+      contrast: 1.22,
+      saturation: 1.32,
+      hue: -18,
+      vignette: 0.54,
+      grain: 0.08,
+      darken: 0.5,
+      font: 'unbounded',
+      effect: 'neon',
+      titleColor: '#FFF4E8',
+      subtitleColor: '#FFD9F1',
+      strokeWidth: 0,
+      shadowBlur: 0,
+      glowBlur: 36,
+      glowColor: '#FF3D81',
+      glowOpacity: 0.92,
+      letterSpacing: -1,
+    },
+  },
+  {
+    id: 'clean',
+    name: 'Чистый',
+    note: 'Нейтральный цвет, аккуратная тень и минимум вмешательства. Для обучающих видео и обзоров.',
+    style: {
+      temp: 0,
+      brightness: 1.03,
+      contrast: 1.04,
+      saturation: 1.02,
+      hue: 0,
+      vignette: 0.12,
+      grain: 0.02,
+      darken: 0.28,
+      font: 'golos',
+      effect: 'shadow',
+      titleColor: '#FFFFFF',
+      subtitleColor: '#F4F0E7',
+      strokeWidth: 0,
+      shadowBlur: 18,
+      shadowOpacity: 0.55,
+      shadowOffsetY: 5,
+      glowBlur: 0,
+      letterSpacing: 0,
+    },
+  },
+]
+
+export const GUIDES = [
+  { id: 'none', name: 'Без сетки', note: 'Чистый холст.' },
+  { id: 'thirds', name: 'Трети', note: 'Классическая композиционная сетка 3 × 3.' },
+  { id: 'center', name: 'Центр', note: 'Осевые линии и центральный квадрат.' },
+  {
+    id: 'youtube',
+    name: 'YouTube 16:9',
+    note: 'Безопасное поле превью и зона под таймкод в правом нижнем углу.',
+  },
+  {
+    id: 'shorts',
+    name: 'Shorts 9:16',
+    note: 'Верхняя плашка, нижние подписи и правая колонка кнопок.',
+  },
+  {
+    id: 'tiktok',
+    name: 'TikTok 9:16',
+    note: 'Безопасная зона с учётом интерфейса TikTok и подписи справа.',
+  },
+]
+
+export const BLEND_MODES = [
+  { id: 'normal', name: 'Обычный', value: 'source-over' },
+  { id: 'multiply', name: 'Умножение', value: 'multiply' },
+  { id: 'screen', name: 'Экран', value: 'screen' },
+  { id: 'overlay', name: 'Перекрытие', value: 'overlay' },
+  { id: 'soft-light', name: 'Мягкий свет', value: 'soft-light' },
+  { id: 'hard-light', name: 'Жёсткий свет', value: 'hard-light' },
+  { id: 'color-dodge', name: 'Осветление', value: 'color-dodge' },
+  { id: 'color-burn', name: 'Затемнение', value: 'color-burn' },
+  { id: 'difference', name: 'Разница', value: 'difference' },
+]
+
+export const LAYERS = [
+  { id: 'background', name: 'Фото / фон', note: 'кадр, рамка и цветокоррекция' },
+  { id: 'overlay', name: 'Цветовой слой', note: 'тонирование поверх кадра' },
+  { id: 'title', name: 'Заголовок', note: 'главный текст обложки' },
+  { id: 'subtitle', name: 'Подзаголовок', note: 'вторая строка и контекст' },
+]
+
+export const DEFAULT_LAYER_ORDER = ['background', 'overlay', 'title', 'subtitle']
+
+export const DEFAULT_LAYERS = {
+  background: { visible: true, locked: false, opacity: 1, blend: 'normal' },
+  overlay: { visible: true, locked: false, opacity: 1, blend: 'normal' },
+  title: { visible: true, locked: false, opacity: 1, blend: 'normal' },
+  subtitle: { visible: true, locked: false, opacity: 1, blend: 'normal' },
+}
+
 export const BASE_STATE = {
   format: 'wide',
   preset: 'quiet',
@@ -60,6 +229,37 @@ export const BASE_STATE = {
   saturation: 0.94,
   darken: 0.42,
   zoom: 1,
+  hue: 0,
+  blur: 0,
+  vignette: 0.2,
+  grain: 0.04,
+  look: 'none',
+  titleSize: 1,
+  lineHeight: 1.08,
+  letterSpacing: 0,
+  rotation: 0,
+  titleColor: '#F7F2E7',
+  subtitleColor: '#F7F2E7',
+  subtitleOpacity: 0.78,
+  strokeWidth: 0,
+  strokeColor: '#0C0A08',
+  shadowBlur: 20,
+  shadowOffsetX: 0,
+  shadowOffsetY: 6,
+  shadowColor: '#080705',
+  shadowOpacity: 0.6,
+  glowBlur: 0,
+  glowColor: '#FF7440',
+  glowOpacity: 0.9,
+  fillMode: 'solid',
+  gradientFrom: '#FFD400',
+  gradientTo: '#FF5C00',
+  gradientAngle: 90,
+  overlayColor: '#000000',
+  overlayOpacity: 0,
+  layerOrder: [...DEFAULT_LAYER_ORDER],
+  layers: { ...DEFAULT_LAYERS },
+  guide: 'none',
 }
 
 export const PRESETS = [
@@ -79,6 +279,12 @@ export const PRESETS = [
       contrast: 1.04,
       saturation: 0.92,
       darken: 0.44,
+      vignette: 0.24,
+      grain: 0.05,
+      shadowBlur: 22,
+      shadowOpacity: 0.58,
+      strokeWidth: 0,
+      glowBlur: 0,
     },
     sample: { photo: 'mountains', title: 'Тихая дорога', subtitle: 'Дневник одного путешествия' },
   },
@@ -98,6 +304,11 @@ export const PRESETS = [
       contrast: 1.14,
       saturation: 1.12,
       darken: 0.3,
+      vignette: 0.22,
+      grain: 0.03,
+      strokeWidth: 8,
+      shadowBlur: 0,
+      glowBlur: 0,
     },
     sample: { photo: 'portrait', title: 'Всё сломано', subtitle: 'Разбираем за 8 минут' },
   },
@@ -117,6 +328,13 @@ export const PRESETS = [
       contrast: 1.06,
       saturation: 0.78,
       darken: 0.12,
+      vignette: 0.3,
+      grain: 0.12,
+      titleColor: '#17140F',
+      subtitleColor: '#17140F',
+      strokeWidth: 0,
+      shadowBlur: 0,
+      glowBlur: 0,
     },
     sample: { photo: 'forest', title: 'Северный лес', subtitle: 'Фильм второй' },
   },
@@ -136,6 +354,13 @@ export const PRESETS = [
       contrast: 0.98,
       saturation: 0.86,
       darken: 0,
+      vignette: 0.12,
+      grain: 0.08,
+      titleColor: '#17140F',
+      subtitleColor: '#17140F',
+      strokeWidth: 0,
+      shadowBlur: 0,
+      glowBlur: 0,
     },
     sample: { photo: 'dog', title: 'Лето, двор', subtitle: 'Плёнка 400' },
   },
@@ -155,6 +380,13 @@ export const PRESETS = [
       contrast: 1.18,
       saturation: 1.1,
       darken: 0.52,
+      hue: -12,
+      vignette: 0.46,
+      grain: 0.08,
+      strokeWidth: 0,
+      shadowBlur: 0,
+      glowBlur: 34,
+      glowColor: '#FF7440',
     },
     sample: { photo: 'city', title: 'После полуночи', subtitle: 'Новый трек' },
   },
@@ -174,6 +406,11 @@ export const PRESETS = [
       contrast: 1.2,
       saturation: 1.24,
       darken: 0.22,
+      vignette: 0.18,
+      grain: 0.03,
+      strokeWidth: 9,
+      shadowBlur: 0,
+      glowBlur: 0,
     },
     sample: { photo: 'mountains', title: 'Лекция в среду', subtitle: '19:00 · свободный вход' },
   },
@@ -183,3 +420,16 @@ export const presetById = (id) => PRESETS.find((p) => p.id === id) || PRESETS[0]
 export const photoById = (id) => PHOTOS.find((p) => p.id === id) || PHOTOS[0]
 export const formatById = (id) => FORMATS.find((f) => f.id === id) || FORMATS[0]
 export const formatOf = (state) => formatById(state?.format)
+export const lookById = (id) => LOOKS.find((look) => look.id === id) || LOOKS[0]
+
+export function lookStyle(id) {
+  return { ...lookById(id).style }
+}
+
+export function layerOf(state, id) {
+  return { ...DEFAULT_LAYERS[id], ...(state?.layers?.[id] || {}) }
+}
+
+export function blendValue(id) {
+  return BLEND_MODES.find((mode) => mode.id === id)?.value || 'source-over'
+}

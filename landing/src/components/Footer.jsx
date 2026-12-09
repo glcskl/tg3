@@ -43,6 +43,8 @@ export default function Footer() {
             <a href="https://t.me/ph_editot_bot" target="_blank" rel="noreferrer">
               Telegram
             </a>
+            {' · '}
+            <a href="#admin">Админ</a>
           </span>
         </div>
       </div>

@@ -78,7 +78,7 @@ gunicorn webhook_app:app
 
 ## Landing page
 
-`landing/` holds the CoverCraft landing page: a Vite + React single-page site with a working 1280 × 720 canvas editor, six presets, colour correction and a composition score. Everything renders in the browser, so photos never leave the device.
+`landing/` holds the CoverCraft landing page: a Vite + React single-page site with a full cover editor. Everything renders in the browser, so photos never leave the device.
 
 ```bash
 cd landing
@@ -89,6 +89,44 @@ npm run build
 
 Pushes to `main` that touch `landing/` trigger `.github/workflows/deploy-landing.yml`, which builds with `VITE_BASE=/tg3/` and publishes `landing/dist` to the `gh-pages` branch. GitHub Pages serves that branch at https://glcskl.github.io/tg3/.
 
+### Editor capabilities
+
+The editor tab (`#editor`) is organised into five sections:
+
+- **ИИ-сборка** — describe the cover in plain language, get a structured JSON plan, preview the rationale and apply it. A local demo planner works without a backend.
+- **Фото** — brightness, contrast, saturation, hue, blur, vignette, grain, overlay tint, plus look presets such as YouTube CTR, Кино and Неон.
+- **Текст** — fonts, size, line height, weight, alignment, rotation, letter spacing, gradient fill, independent stroke/shadow/glow, and title/subtitle blocks.
+- **Слои** — reorder, hide, lock, set opacity and pick from nine blend modes for background, overlay, title and subtitle.
+- **Сетки** — safe-zone guides for YouTube, Shorts and TikTok, rule-of-thirds, crosshair and one-click centering.
+
+Formats cover 16:9 and 9:16; export is PNG or JPEG. State stays in `localStorage`, so a draft survives a reload.
+
+### AI proxy and invite-code access
+
+Static GitHub Pages cannot hold API keys, so the text-LLM call goes through a small Cloudflare Worker in `server/cloudflare-worker/`. The Worker stores only SHA-256 hashes of invite codes, enforces per-code request limits, revocation and expiry, and keeps provider keys in secrets. The browser sends just the prompt and the invite code; image rendering never leaves the client.
+
+The current deployment lives at `https://covercraft-ai.glcskl.workers.dev/api/ai`; the admin panel is at `https://glcskl.github.io/tg3/#admin`.
+
+Deploy it with:
+
+```bash
+cd server/cloudflare-worker
+npm install
+npx wrangler login
+npx wrangler kv namespace create COVERCRAFT_KV   # id уже прописан в wrangler.toml
+npx wrangler secret put OPENAI_API_KEY            # or GEMINI_API_KEY
+npx wrangler secret put ADMIN_PASSWORD
+npx wrangler deploy
+```
+
+Then either paste `https://<worker>.workers.dev/api/ai` into «ИИ-сборка» → «Настроить API», or build with a default:
+
+```bash
+VITE_AI_ENDPOINT=https://<worker>.workers.dev/api/ai npm run build
+```
+
+Open `#admin` (or the «Админ» footer link) with the master password to create one-time invite codes, set request limits, and revoke or delete codes. Full setup, CORS and security notes live in [`server/cloudflare-worker/README.md`](server/cloudflare-worker/README.md).
+
 ## Project structure
 
 ```
@@ -96,6 +134,7 @@ app.py             local entry point and message handlers
 webhook_app.py     Flask application serving the Telegram webhook
 image_processor.py text rendering and image composition
 landing/           CoverCraft landing page and browser editor (Vite + React)
+server/cloudflare-worker/  AI proxy + invite-code admin API (Cloudflare Worker)
 .github/workflows/ CI and GitHub Pages deployment
 render.yaml        Render service blueprint
 Procfile           process definition for the hosting platform

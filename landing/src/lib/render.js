@@ -1,4 +1,4 @@
-import { formatOf } from './presets.js'
+import { BLEND_MODES, DEFAULT_LAYER_ORDER, formatOf, layerOf } from './presets.js'
 
 const INK = '#17140F'
 const PAPER = '#F7F2E7'
@@ -7,13 +7,40 @@ const STACKS = {
   unbounded: "Unbounded, 'Golos Text', system-ui, sans-serif",
   oswald: "Oswald, 'Golos Text', system-ui, sans-serif",
   playfair: "'Playfair Display', Georgia, serif",
+  cormorant: "'Cormorant Garamond', Georgia, serif",
+  golos: "'Golos Text', system-ui, sans-serif",
 }
-const WEIGHTS = { unbounded: 600, oswald: 500, playfair: 700 }
+const WEIGHTS = { unbounded: 600, oswald: 500, playfair: 700, cormorant: 600, golos: 600 }
 
 const scratch = document.createElement('canvas')
 scratch.width = 64
 scratch.height = 36
 const sctx = scratch.getContext('2d', { willReadFrequently: true })
+
+const grainCanvas = document.createElement('canvas')
+grainCanvas.width = 180
+grainCanvas.height = 180
+buildGrain()
+
+function buildGrain() {
+  const ctx = grainCanvas.getContext('2d')
+  const image = ctx.createImageData(grainCanvas.width, grainCanvas.height)
+  let seed = 20260908
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
+  }
+  for (let i = 0; i < image.data.length; i += 4) {
+    const value = Math.round(rand() * 255)
+    image.data[i] = value
+    image.data[i + 1] = value
+    image.data[i + 2] = value
+    image.data[i + 3] = 255
+  }
+  ctx.putImageData(image, 0, 0)
+}
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 
 export function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -48,6 +75,37 @@ export async function warmFonts() {
   }
 }
 
+export function hexToRgb(color) {
+  if (!color) return { r: 247, g: 242, b: 231 }
+  const value = String(color).trim()
+  const short = value.match(/^#([0-9a-f]{3})$/i)
+  if (short) {
+    const [r, g, b] = short[1].split('').map((char) => parseInt(`${char}${char}`, 16))
+    return { r, g, b }
+  }
+  const full = value.match(/^#([0-9a-f]{6})$/i)
+  if (full) {
+    return {
+      r: parseInt(full[1].slice(0, 2), 16),
+      g: parseInt(full[1].slice(2, 4), 16),
+      b: parseInt(full[1].slice(4, 6), 16),
+    }
+  }
+  const rgb = value.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i)
+  if (rgb) return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]) }
+  return { r: 247, g: 242, b: 231 }
+}
+
+export function rgba(color, alpha = 1) {
+  const { r, g, b } = hexToRgb(color)
+  return `rgba(${r},${g},${b},${clamp(Number(alpha), 0, 1)})`
+}
+
+function colorLumaOf(color) {
+  const { r, g, b } = hexToRgb(color)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
 /** Толщина полосы киножурнала: доля высоты холста. */
 const barHeight = (H) => Math.round(H * 0.1444)
 
@@ -66,12 +124,17 @@ function drawCover(ctx, img, rect, zoom = 1) {
   ctx.drawImage(img, rect.x + (rect.w - w) / 2, rect.y + (rect.h - h) / 2, w, h)
 }
 
-function applyFilter(ctx, s) {
+function applyFilter(ctx, s, W) {
+  const scale = W / 1280
   const parts = [
-    `brightness(${s.brightness.toFixed(3)})`,
-    `contrast(${s.contrast.toFixed(3)})`,
-    `saturate(${s.saturation.toFixed(3)})`,
+    `brightness(${Number(s.brightness ?? 1).toFixed(3)})`,
+    `contrast(${Number(s.contrast ?? 1).toFixed(3)})`,
+    `saturate(${Number(s.saturation ?? 1).toFixed(3)})`,
   ]
+  const hue = Number(s.hue || 0)
+  if (hue) parts.push(`hue-rotate(${hue.toFixed(1)}deg)`)
+  const blur = Number(s.blur || 0) * Math.max(0.5, scale)
+  if (blur > 0.05) parts.push(`blur(${blur.toFixed(2)}px)`)
   ctx.filter = parts.join(' ')
 }
 
@@ -86,7 +149,7 @@ function overlayTemperature(ctx, rect, temp) {
 }
 
 function overlayShade(ctx, rect, s) {
-  const amount = s.darken
+  const amount = Number(s.darken || 0)
   if (amount <= 0.001) return
   ctx.save()
   const vertical = s.position === 'top' ? 0 : s.position === 'center' ? 0.5 : 1
@@ -104,6 +167,41 @@ function overlayShade(ctx, rect, s) {
   }
   ctx.fillStyle = g
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
+  ctx.restore()
+}
+
+function overlayVignette(ctx, rect, amount) {
+  const value = Number(amount || 0)
+  if (value <= 0.001) return
+  ctx.save()
+  const radius = Math.hypot(rect.w, rect.h) * 0.58
+  const gradient = ctx.createRadialGradient(
+    rect.x + rect.w / 2,
+    rect.y + rect.h / 2,
+    radius * 0.28,
+    rect.x + rect.w / 2,
+    rect.y + rect.h / 2,
+    radius,
+  )
+  gradient.addColorStop(0, 'rgba(8,7,5,0)')
+  gradient.addColorStop(0.65, `rgba(8,7,5,${value * 0.32})`)
+  gradient.addColorStop(1, `rgba(8,7,5,${value})`)
+  ctx.fillStyle = gradient
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
+  ctx.restore()
+}
+
+function overlayGrain(ctx, rect, amount) {
+  const value = Number(amount || 0)
+  if (value <= 0.001) return
+  ctx.save()
+  ctx.globalAlpha = Math.min(0.55, value)
+  ctx.globalCompositeOperation = 'soft-light'
+  const pattern = ctx.createPattern(grainCanvas, 'repeat')
+  if (pattern) {
+    ctx.fillStyle = pattern
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
+  }
   ctx.restore()
 }
 
@@ -195,24 +293,24 @@ function textZone(s, area, l, imageRect) {
   }
 }
 
-function layout(ctx, s, area, W, H) {
+function layoutText(ctx, s, area, W, H) {
   const scale = W / 1280
   const step = Math.max(4, Math.round(6 * scale))
-  let size = baseSize(s.title, s.frame, W, H)
+  let size = Math.max(18, Math.round(baseSize(s.title, s.frame, W, H) * (s.titleSize || 1)))
   let lines = []
-  let subSize = 0
   const maxLines = s.frame === 'none' ? (H > W ? 4 : 3) : H > W ? 3 : 2
 
-  for (let guard = 0; guard < 14; guard += 1) {
+  for (let guard = 0; guard < 18; guard += 1) {
     ctx.font = fontString(s.font, size)
+    if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${Number(s.letterSpacing || 0) * scale}px`
     lines = wrapLines(ctx, s.title, area.w)
     if (lines.length <= maxLines || size <= Math.round(34 * scale)) break
     size -= step
   }
   if (!lines.length) lines = ['']
 
-  const lineHeight = size * 1.08
-  subSize = Math.max(18, Math.round(size * 0.32))
+  const lineHeight = size * Number(s.lineHeight || 1.08)
+  const subSize = Math.max(18, Math.round(size * 0.32))
   const gap = s.subtitle ? Math.round(subSize * 0.9) : 0
   const blockH = lines.length * lineHeight + (s.subtitle ? gap + subSize : 0)
   return { size, lines, lineHeight, subSize, gap, blockH }
@@ -250,6 +348,280 @@ function drawWatermark(ctx, frame, W, H) {
   ctx.restore()
 }
 
+function resolvedFill(s, luma) {
+  if (s.fillMode === 'gradient') return s.gradientFrom || '#FFD400'
+  if (s.effect === 'auto') return luma < 138 ? PAPER : INK
+  return s.titleColor || PAPER
+}
+
+function makeGradient(ctx, x, width, baseline, size, s) {
+  const angle = (Number(s.gradientAngle || 90) * Math.PI) / 180
+  const cx = x + width / 2
+  const cy = baseline - size * 0.34
+  const dx = (Math.cos(angle) * Math.max(width, 1)) / 2
+  const dy = (Math.sin(angle) * size) / 2
+  const gradient = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy)
+  gradient.addColorStop(0, s.gradientFrom || '#FFD400')
+  gradient.addColorStop(1, s.gradientTo || '#FF5C00')
+  return gradient
+}
+
+function paintLine(ctx, text, x, y, fill, s, W) {
+  const scale = Math.max(0.5, W / 1280)
+  const glowBlur = s.effect === 'neon' && !s.glowBlur ? 34 : Number(s.glowBlur || 0)
+  const shadowBlur = s.effect === 'shadow' && !s.shadowBlur ? 22 : Number(s.shadowBlur || 0)
+  const strokeWidth = s.effect === 'outline' && !s.strokeWidth ? 7 : Number(s.strokeWidth || 0)
+
+  ctx.save()
+  ctx.font = fontString(s.font, s.fontSize || 64)
+  if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${Number(s.letterSpacing || 0) * scale}px`
+
+  if (glowBlur > 0) {
+    ctx.save()
+    ctx.shadowColor = rgba(s.glowColor || '#FF7440', clamp(Number(s.glowOpacity ?? 0.9), 0, 1))
+    ctx.shadowBlur = glowBlur * scale
+    ctx.shadowOffsetX = 0
+    ctx.shadowOffsetY = 0
+    ctx.fillStyle = fill
+    ctx.fillText(text, x, y)
+    ctx.restore()
+  }
+
+  if (strokeWidth > 0) {
+    ctx.save()
+    ctx.lineJoin = 'round'
+    ctx.miterLimit = 2
+    ctx.lineWidth = Math.max(0.6, strokeWidth * scale)
+    ctx.strokeStyle = s.strokeColor || '#0C0A08'
+    if (shadowBlur > 0) {
+      ctx.shadowColor = rgba(s.shadowColor || '#080705', clamp(Number(s.shadowOpacity ?? 0.6), 0, 1))
+      ctx.shadowBlur = shadowBlur * scale
+      ctx.shadowOffsetX = Number(s.shadowOffsetX || 0) * scale
+      ctx.shadowOffsetY = Number(s.shadowOffsetY || 0) * scale
+    }
+    ctx.strokeText(text, x, y)
+    ctx.restore()
+  }
+
+  ctx.save()
+  if (shadowBlur > 0) {
+    ctx.shadowColor = rgba(s.shadowColor || '#080705', clamp(Number(s.shadowOpacity ?? 0.6), 0, 1))
+    ctx.shadowBlur = shadowBlur * scale
+    ctx.shadowOffsetX = Number(s.shadowOffsetX || 0) * scale
+    ctx.shadowOffsetY = Number(s.shadowOffsetY || 0) * scale
+  }
+  ctx.fillStyle = fill
+  ctx.fillText(text, x, y)
+  ctx.restore()
+  ctx.restore()
+}
+
+function drawPlate(ctx, s, l, area, y0, W) {
+  ctx.save()
+  ctx.font = fontString(s.font, l.size)
+  if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${Number(s.letterSpacing || 0) * (W / 1280)}px`
+  const widest = l.lines.reduce((max, line) => Math.max(max, ctx.measureText(line).width), 0)
+  const padX = l.size * 0.34
+  const padY = l.size * 0.3
+  const boxW = Math.min(area.w + padX, widest + padX * 2)
+  const boxH = l.blockH + padY * 2
+  let boxX = area.x - padX
+  if (s.align === 'center') boxX = area.x + area.w / 2 - boxW / 2
+  if (s.align === 'right') boxX = area.x + area.w - boxW + padX
+  const boxY = y0 - l.size * 0.86 - padY
+  ctx.fillStyle = 'rgba(14,12,10,0.66)'
+  roundedRect(ctx, boxX, boxY, boxW, boxH, 10)
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawBackground(ctx, s, img, imageRect, W, H) {
+  const layer = layerOf(s, 'background')
+  if (!layer.visible || layer.opacity <= 0.001) return
+  const blend = BLEND_MODES.find((mode) => mode.id === layer.blend)?.value || 'source-over'
+  ctx.save()
+  ctx.globalAlpha = layer.opacity
+  ctx.globalCompositeOperation = blend
+  if (img) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(imageRect.x, imageRect.y, imageRect.w, imageRect.h)
+    ctx.clip()
+    applyFilter(ctx, s, W)
+    drawCover(ctx, img, imageRect, Number(s.zoom || 1))
+    ctx.filter = 'none'
+    overlayTemperature(ctx, imageRect, Number(s.temp || 0))
+    overlayShade(ctx, imageRect, s)
+    overlayVignette(ctx, imageRect, s.vignette)
+    overlayGrain(ctx, imageRect, s.grain)
+    ctx.restore()
+  } else {
+    ctx.fillStyle = '#DED6C6'
+    ctx.fillRect(imageRect.x, imageRect.y, imageRect.w, imageRect.h)
+  }
+
+  if (s.frame === 'bars') {
+    const barH = barHeight(H)
+    ctx.fillStyle = '#F7F2E7'
+    if (s.position === 'top') ctx.fillRect(0, 0, W, barH)
+    else ctx.fillRect(0, H - barH, W, barH)
+  }
+  ctx.restore()
+}
+
+function drawOverlay(ctx, s, W, H) {
+  const layer = layerOf(s, 'overlay')
+  if (!layer.visible) return
+  const amount = Number(s.overlayOpacity || 0) * layer.opacity
+  if (amount <= 0.001) return
+  ctx.save()
+  ctx.globalCompositeOperation =
+    BLEND_MODES.find((mode) => mode.id === layer.blend)?.value || 'source-over'
+  ctx.globalAlpha = clamp(amount, 0, 1)
+  ctx.fillStyle = s.overlayColor || '#000000'
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
+}
+
+function drawTitle(ctx, s, l, area, y0, luma, W) {
+  const layer = layerOf(s, 'title')
+  if (!layer.visible || layer.opacity <= 0.001) return
+  const scale = W / 1280
+  const fill = resolvedFill(s, luma)
+  const blend = BLEND_MODES.find((mode) => mode.id === layer.blend)?.value || 'source-over'
+  const anchorX = s.align === 'left' ? area.x : s.align === 'right' ? area.x + area.w : area.x + area.w / 2
+  const centerX = area.x + area.w / 2
+  const centerY = y0 - l.size * 0.86 + l.blockH / 2
+
+  ctx.save()
+  ctx.globalAlpha = layer.opacity
+  ctx.globalCompositeOperation = blend
+  ctx.textAlign = s.align
+  ctx.textBaseline = 'alphabetic'
+  if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${Number(s.letterSpacing || 0) * scale}px`
+
+  if (s.rotation) {
+    ctx.translate(centerX, centerY)
+    ctx.rotate((Number(s.rotation) * Math.PI) / 180)
+    ctx.translate(-centerX, -centerY)
+  }
+
+  if (s.effect === 'plate') drawPlate(ctx, s, l, area, y0, W)
+
+  l.lines.forEach((line, i) => {
+    const y = y0 + i * l.lineHeight
+    let lineFill = fill
+    if (s.fillMode === 'gradient') {
+      ctx.font = fontString(s.font, l.size)
+      const width = ctx.measureText(line).width
+      const startX = s.align === 'left' ? anchorX : s.align === 'right' ? anchorX - width : anchorX - width / 2
+      lineFill = makeGradient(ctx, startX, width, y, l.size, s)
+    }
+    const style = { ...s, fontSize: l.size }
+    paintLine(ctx, line, anchorX, y, lineFill, style, W)
+  })
+  ctx.restore()
+}
+
+function drawSubtitle(ctx, s, l, area, y0, W) {
+  const layer = layerOf(s, 'subtitle')
+  if (!layer.visible || layer.opacity <= 0.001 || !s.subtitle) return
+  const blend = BLEND_MODES.find((mode) => mode.id === layer.blend)?.value || 'source-over'
+  const anchorX = s.align === 'left' ? area.x : s.align === 'right' ? area.x + area.w : area.x + area.w / 2
+  const y = y0 + (l.lines.length - 1) * l.lineHeight + l.gap + l.subSize
+  const centerX = area.x + area.w / 2
+  const centerY = y0 + l.blockH / 2
+
+  ctx.save()
+  ctx.globalAlpha = layer.opacity * clamp(Number(s.subtitleOpacity ?? 0.78), 0, 1)
+  ctx.globalCompositeOperation = blend
+  ctx.textAlign = s.align
+  ctx.textBaseline = 'alphabetic'
+  ctx.font = `500 ${l.subSize}px "Golos Text", system-ui, sans-serif`
+  if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px'
+  if (s.rotation) {
+    ctx.translate(centerX, centerY)
+    ctx.rotate((Number(s.rotation) * Math.PI) / 180)
+    ctx.translate(-centerX, -centerY)
+  }
+  const shadowBlur = Number(s.shadowBlur || 0)
+  if (shadowBlur > 0) {
+    ctx.shadowColor = rgba(s.shadowColor || '#080705', clamp(Number(s.shadowOpacity ?? 0.6), 0, 1))
+    ctx.shadowBlur = shadowBlur * 0.7 * (W / 1280)
+    ctx.shadowOffsetY = Number(s.shadowOffsetY || 0) * 0.5
+  }
+  ctx.fillStyle = s.subtitleColor || PAPER
+  ctx.fillText(s.subtitle, anchorX, y)
+  ctx.restore()
+}
+
+function drawGuide(ctx, guide, W, H) {
+  if (!guide || guide === 'none') return
+  const m = Math.round(Math.min(W, H) * 0.05)
+  ctx.save()
+  ctx.lineWidth = Math.max(1, Math.round(W * 0.0016))
+  ctx.strokeStyle = 'rgba(255,255,255,0.62)'
+  ctx.fillStyle = 'rgba(8,7,5,0.32)'
+  ctx.setLineDash([Math.round(W * 0.009), Math.round(W * 0.009)])
+  ctx.font = `500 ${Math.max(14, Math.round(W * 0.013))}px "JetBrains Mono", monospace`
+  ctx.textBaseline = 'top'
+
+  if (guide === 'thirds') {
+    for (let i = 1; i < 3; i += 1) {
+      ctx.beginPath()
+      ctx.moveTo((W / 3) * i, m)
+      ctx.lineTo((W / 3) * i, H - m)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(m, (H / 3) * i)
+      ctx.lineTo(W - m, (H / 3) * i)
+      ctx.stroke()
+    }
+  } else if (guide === 'center') {
+    ctx.beginPath()
+    ctx.moveTo(W / 2, m)
+    ctx.lineTo(W / 2, H - m)
+    ctx.moveTo(m, H / 2)
+    ctx.lineTo(W - m, H / 2)
+    ctx.stroke()
+    const boxW = W * 0.34
+    const boxH = H * 0.34
+    ctx.strokeRect(W / 2 - boxW / 2, H / 2 - boxH / 2, boxW, boxH)
+    ctx.beginPath()
+    ctx.arc(W / 2, H / 2, Math.min(W, H) * 0.035, 0, Math.PI * 2)
+    ctx.stroke()
+  } else if (guide === 'youtube') {
+    ctx.strokeRect(m, m, W - m * 2, H - m * 2)
+    const zoneW = W * 0.19
+    const zoneH = H * 0.14
+    ctx.fillStyle = 'rgba(188,74,44,0.24)'
+    ctx.fillRect(W - m - zoneW, H - m - zoneH, zoneW, zoneH)
+    ctx.strokeRect(W - m - zoneW, H - m - zoneH, zoneW, zoneH)
+    ctx.fillStyle = 'rgba(255,255,255,0.8)'
+    ctx.fillText('TIME', W - m - zoneW + 10, H - m - zoneH + 8)
+  } else if (guide === 'shorts' || guide === 'tiktok') {
+    const top = H * 0.11
+    const bottom = H * 0.2
+    const right = W * 0.14
+    ctx.strokeRect(m, top, W - m * 2, H - top - bottom)
+    ctx.fillStyle = 'rgba(8,7,5,0.38)'
+    ctx.fillRect(0, 0, W, top)
+    ctx.fillRect(0, H - bottom, W, bottom)
+    ctx.fillRect(W - right, top, right, H - top - bottom)
+    ctx.fillStyle = 'rgba(255,255,255,0.8)'
+    ctx.fillText(guide === 'tiktok' ? 'TIKTOK UI' : 'SHORTS UI', W - right + 8, top + 8)
+    ctx.fillText('CAPTION', m + 8, H - bottom + 8)
+  }
+
+  ctx.restore()
+}
+
+function normalizedOrder(s) {
+  const order = Array.isArray(s.layerOrder) ? s.layerOrder.filter((id) => DEFAULT_LAYER_ORDER.includes(id)) : []
+  for (const id of DEFAULT_LAYER_ORDER) if (!order.includes(id)) order.push(id)
+  return [...new Set(order)]
+}
+
 /**
  * Рисует обложку в выбранном формате (16:9 или 9:16)
  * и возвращает метрики для оценки композиции.
@@ -272,155 +644,42 @@ export function renderCover(ctx, state, img, options = {}) {
   ctx.fillStyle = s.frame === 'polaroid' ? '#FBF7EF' : '#0E0D0B'
   ctx.fillRect(0, 0, W, H)
 
-  if (img) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(imageRect.x, imageRect.y, imageRect.w, imageRect.h)
-    ctx.clip()
-    applyFilter(ctx, s)
-    drawCover(ctx, img, imageRect, s.zoom)
-    ctx.filter = 'none'
-    overlayTemperature(ctx, imageRect, s.temp)
-    overlayShade(ctx, imageRect, s)
-    ctx.restore()
-  } else {
-    ctx.fillStyle = '#DED6C6'
-    ctx.fillRect(imageRect.x, imageRect.y, imageRect.w, imageRect.h)
-  }
-
-  if (s.frame === 'bars') {
-    const barH = barHeight(H)
-    ctx.fillStyle = '#F7F2E7'
-    if (s.position === 'top') ctx.fillRect(0, 0, W, barH)
-    else ctx.fillRect(0, H - barH, W, barH)
-  }
-
   const area = textArea(s, insets, W, H)
-  const l = layout(ctx, s, area, W, H)
+  const l = layoutText(ctx, s, area, W, H)
   const zone = textZone(s, area, l, imageRect)
-  const luma = s.frame === 'none' ? sampleLuma(ctx, zone) : 242
-
-  const dark = luma < 138
-  let fill = PAPER
-  let sub = 'rgba(247,242,231,0.78)'
-  if (s.frame !== 'none') {
-    fill = INK
-    sub = 'rgba(23,20,15,0.6)'
-  } else if (s.effect === 'plate') {
-    fill = '#FBF7EF'
-    sub = 'rgba(251,247,239,0.72)'
-  } else if (s.effect === 'neon') {
-    fill = '#FFF4E8'
-    sub = 'rgba(255,236,222,0.8)'
-  } else if (s.effect === 'auto') {
-    fill = dark ? PAPER : INK
-    sub = dark ? 'rgba(247,242,231,0.78)' : 'rgba(23,20,15,0.62)'
+  let luma = null
+  const lumaNow = () => {
+    if (luma === null) luma = sampleLuma(ctx, zone)
+    return luma
   }
 
-  const y0 = anchorY(s, area, l.blockH, l.size)
-  const align = s.align
-  const anchorX = align === 'left' ? area.x : align === 'right' ? area.x + area.w : area.x + area.w / 2
-
-  ctx.textAlign = align
-  ctx.textBaseline = 'alphabetic'
-
-  if (s.effect === 'plate') {
-    const widest = l.lines.reduce((max, line) => {
-      ctx.font = fontString(s.font, l.size)
-      return Math.max(max, ctx.measureText(line).width)
-    }, 0)
-    const padX = l.size * 0.34
-    const padY = l.size * 0.3
-    const boxW = Math.min(area.w + padX, widest + padX * 2)
-    const boxH = l.blockH + padY * 2
-    let boxX = area.x - padX
-    if (align === 'center') boxX = area.x + area.w / 2 - boxW / 2
-    if (align === 'right') boxX = area.x + area.w - boxW + padX
-    const boxY = y0 - l.size * 0.86 - padY
-    ctx.save()
-    ctx.fillStyle = 'rgba(14,12,10,0.66)'
-    roundedRect(ctx, boxX, boxY, boxW, boxH, 10)
-    ctx.fill()
-    ctx.restore()
+  for (const layerId of normalizedOrder(s)) {
+    if (layerId === 'background') drawBackground(ctx, s, img, imageRect, W, H)
+    else if (layerId === 'overlay') drawOverlay(ctx, s, W, H)
+    else if (layerId === 'title') drawTitle(ctx, s, l, area, anchorY(s, area, l.blockH, l.size), lumaNow(), W)
+    else if (layerId === 'subtitle') drawSubtitle(ctx, s, l, area, anchorY(s, area, l.blockH, l.size), W)
   }
 
-  l.lines.forEach((line, i) => {
-    const y = y0 + i * l.lineHeight
-    ctx.font = fontString(s.font, l.size)
-    if (s.effect === 'shadow') {
-      ctx.save()
-      ctx.shadowColor = 'rgba(8,7,5,0.6)'
-      ctx.shadowBlur = l.size * 0.26
-      ctx.shadowOffsetY = l.size * 0.06
-      ctx.fillStyle = fill
-      ctx.fillText(line, anchorX, y)
-      ctx.restore()
-    } else if (s.effect === 'outline') {
-      ctx.save()
-      ctx.lineJoin = 'round'
-      ctx.lineWidth = Math.max(4, l.size * 0.07)
-      ctx.strokeStyle = dark || s.frame !== 'none' ? 'rgba(12,10,8,0.72)' : 'rgba(12,10,8,0.7)'
-      if (s.frame !== 'none') ctx.strokeStyle = 'rgba(247,242,231,0.9)'
-      ctx.strokeText(line, anchorX, y)
-      ctx.fillStyle = s.frame !== 'none' ? INK : fill
-      ctx.fillText(line, anchorX, y)
-      ctx.restore()
-    } else if (s.effect === 'neon') {
-      ctx.save()
-      ctx.shadowColor = 'rgba(255,116,64,0.9)'
-      ctx.shadowBlur = l.size * 0.42
-      ctx.fillStyle = fill
-      ctx.fillText(line, anchorX, y)
-      ctx.fillText(line, anchorX, y)
-      ctx.shadowBlur = l.size * 0.14
-      ctx.fillText(line, anchorX, y)
-      ctx.restore()
-    } else {
-      ctx.fillStyle = fill
-      ctx.fillText(line, anchorX, y)
-    }
-  })
-
-  if (s.subtitle) {
-    const y = y0 + (l.lines.length - 1) * l.lineHeight + l.gap + l.subSize
-    ctx.font = `500 ${l.subSize}px "Golos Text", system-ui, sans-serif`
-    ctx.fillStyle = sub
-    ctx.fillText(s.subtitle, anchorX, y)
-  }
-
-  if (options.safe) {
-    ctx.save()
-    const m = Math.round(Math.min(W, H) * 0.0889)
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'
-    ctx.setLineDash([9, 9])
-    ctx.lineWidth = 2
-    ctx.strokeRect(m, m, W - m * 2, H - m * 2)
-    ctx.beginPath()
-    ctx.moveTo(W / 3, m)
-    ctx.lineTo(W / 3, H - m)
-    ctx.moveTo((W / 3) * 2, m)
-    ctx.lineTo((W / 3) * 2, H - m)
-    ctx.moveTo(m, H / 3)
-    ctx.lineTo(W - m, H / 3)
-    ctx.moveTo(m, (H / 3) * 2)
-    ctx.lineTo(W - m, (H / 3) * 2)
-    ctx.stroke()
-    ctx.restore()
-  }
-
+  if (options.guide) drawGuide(ctx, options.guide, W, H)
+  else if (options.safe) drawGuide(ctx, 'thirds', W, H)
   if (options.watermark) drawWatermark(ctx, s.frame, W, H)
 
   ctx.restore()
 
-  const colorLuma = fill === INK ? 24 : 240
-  let contrast = Math.abs(colorLuma - luma)
+  const lumaValue = lumaNow()
+  const fill = resolvedFill(s, lumaValue)
+  let colorLuma = colorLumaOf(fill)
+  if (s.fillMode === 'gradient') {
+    colorLuma = (colorLumaOf(s.gradientFrom || '#FFD400') + colorLumaOf(s.gradientTo || '#FF5C00')) / 2
+  }
+  let contrast = Math.abs(colorLuma - lumaValue)
   if (s.frame !== 'none') contrast = Math.max(contrast, 210)
   if (s.effect === 'plate') contrast = Math.max(contrast, 190)
   if (s.effect === 'outline') contrast = Math.max(contrast, 150)
   if (s.effect === 'neon') contrast = Math.max(contrast, 165)
 
   return {
-    luma,
+    luma: lumaValue,
     lines: l.lines.length,
     size: l.size,
     sizeRatio: l.size / W,

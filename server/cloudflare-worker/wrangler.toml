@@ -1,0 +1,29 @@
+name = "covercraft-ai"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+# Разрешённые Origin для CORS. Можно несколько через запятую.
+# Для локальной разработки добавьте http://localhost:5173.
+[vars]
+ALLOWED_ORIGIN = "https://glcskl.github.io,http://localhost:5173,http://127.0.0.1:5173"
+AI_PROVIDER = "openai"
+OPENAI_BASE_URL = "https://aethel-store.com/v1"
+OPENAI_MODEL = "claude-haiku-5-5"
+GEMINI_MODEL = "gemini-2.0-flash"
+
+[observability]
+enabled = true
+
+# Создайте namespace и подставьте его id:
+#   npx wrangler kv namespace create COVERCRAFT_KV
+[[kv_namespaces]]
+binding = "COVERCRAFT_KV"
+id = "7d69c2e72898470caf96c81786a0e33a"
+
+# Секреты задаются командами, а не в этом файле:
+#   npx wrangler secret put OPENAI_API_KEY
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put ADMIN_PASSWORD
+#   npx wrangler secret put ALLOWED_ORIGIN

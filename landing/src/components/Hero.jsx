@@ -55,6 +55,8 @@ const SHOWCASE = [
       contrast: 1.06,
       saturation: 0.78,
       darken: 0.12,
+      titleColor: '#17140F',
+      subtitleColor: '#17140F',
     },
   },
   {
@@ -73,6 +75,8 @@ const SHOWCASE = [
       contrast: 0.98,
       saturation: 0.86,
       darken: 0,
+      titleColor: '#17140F',
+      subtitleColor: '#17140F',
     },
   },
 ]
