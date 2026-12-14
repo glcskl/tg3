@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Header from './components/Header.jsx'
 import Hero from './components/Hero.jsx'
 import Problem from './components/Problem.jsx'
+import BeforeAfter from './components/BeforeAfter.jsx'
 import Editor from './components/Editor.jsx'
 import Presets from './components/Presets.jsx'
 import How from './components/How.jsx'
@@ -129,6 +130,7 @@ export default function App() {
           </div>
         </div>
 
+        <BeforeAfter />
         <Problem />
         <Editor
           state={cover}

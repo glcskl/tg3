@@ -2,257 +2,158 @@ import { useEffect, useRef, useState } from 'react'
 import { BASE_STATE, photoById } from '../lib/presets.js'
 import { loadImage, renderToCanvas, warmFonts } from '../lib/render.js'
 
+const RAW = {
+  temp: 0, contrast: 1, saturation: 1, brightness: 1, darken: 0, vignette: 0, grain: 0,
+  title: '', subtitle: '', frame: 'none',
+}
+
 const SHOWCASE = [
   {
-    preset: 'quiet',
-    name: 'Тихий кадр',
-    photo: 'mountains',
-    title: 'Тихая дорога',
-    subtitle: 'Дневник одного путешествия',
-    style: {
-      font: 'playfair',
-      effect: 'shadow',
-      position: 'bottom',
-      align: 'left',
-      frame: 'none',
-      temp: 0.14,
-      contrast: 1.04,
-      saturation: 0.92,
-      darken: 0.46,
-    },
+    name: 'Ночной город', photo: 'city', title: 'После полуночи', subtitle: 'Новый трек · премьера',
+    chips: ['Холодный свет −26', 'Неон · розовый', 'Unbounded 900', 'Оценка 94/100'],
+    style: { font: 'unbounded', effect: 'neon', position: 'bottom', align: 'left', temp: -0.26, contrast: 1.18, saturation: 1.1, darken: 0.54, vignette: 0.3 },
   },
   {
-    preset: 'night',
-    name: 'Ночной город',
-    photo: 'city',
-    title: 'После полуночи',
-    subtitle: 'Новый трек · премьера',
-    style: {
-      font: 'unbounded',
-      effect: 'neon',
-      position: 'bottom',
-      align: 'left',
-      frame: 'none',
-      temp: -0.26,
-      contrast: 1.18,
-      saturation: 1.1,
-      darken: 0.54,
-    },
+    name: 'Тихий кадр', photo: 'mountains', title: 'Тихая дорога', subtitle: 'Дневник одного путешествия',
+    chips: ['Тёплый тон +14', 'Мягкая тень', 'Playfair Display', 'Оценка 91/100'],
+    style: { font: 'playfair', effect: 'shadow', position: 'bottom', align: 'left', temp: 0.14, contrast: 1.04, saturation: 0.92, darken: 0.46, vignette: 0.2 },
   },
   {
-    preset: 'film',
-    name: 'Киножурнал',
-    photo: 'forest',
-    title: 'Северный лес',
-    subtitle: 'Фильм второй',
-    style: {
-      font: 'oswald',
-      effect: 'plate',
-      position: 'bottom',
-      align: 'left',
-      frame: 'bars',
-      temp: 0.18,
-      contrast: 1.06,
-      saturation: 0.78,
-      darken: 0.12,
-      titleColor: '#17140F',
-      subtitleColor: '#17140F',
-    },
-  },
-  {
-    preset: 'polaroid',
-    name: 'Поляроид',
-    photo: 'portrait',
-    title: 'Лето, двор',
-    subtitle: 'Плёнка 400',
-    style: {
-      font: 'playfair',
-      effect: 'shadow',
-      position: 'bottom',
-      align: 'center',
-      frame: 'polaroid',
-      temp: 0.26,
-      contrast: 0.98,
-      saturation: 0.86,
-      darken: 0,
-      titleColor: '#17140F',
-      subtitleColor: '#17140F',
-    },
+    name: 'Киножурнал', photo: 'forest', title: 'Северный лес', subtitle: 'Фильм второй',
+    chips: ['Плёнка · зерно', 'Плашка под текст', 'Oswald · капс', 'Оценка 89/100'],
+    style: { font: 'oswald', effect: 'plate', position: 'bottom', align: 'left', frame: 'bars', temp: 0.18, contrast: 1.06, saturation: 0.78, darken: 0.12, titleColor: '#17140F', subtitleColor: '#17140F' },
   },
 ]
+
+const PHASES = ['Исходник', 'Цвет', 'Типографика', 'Готово']
 
 export default function Hero() {
   const canvasRef = useRef(null)
   const imagesRef = useRef({})
-  const pausedRef = useRef(false)
-  const [index, setIndex] = useState(0)
-  const [fading, setFading] = useState(false)
+  const stageRef = useRef(null)
   const [ready, setReady] = useState(false)
-  const [stage, setStage] = useState(0)
-  const [loaded, setLoaded] = useState(0)
-  const tiltRef = useRef(null)
+  const [index, setIndex] = useState(0)
+  const [phase, setPhase] = useState(0)
 
   useEffect(() => {
-    let cancelled = false
-    warmFonts().then(() => {
-      if (!cancelled) setReady(true)
-    })
-    const ids = [...new Set(SHOWCASE.map((item) => item.photo))]
-    Promise.all(
-      ids.map(async (id) => {
-        const img = await loadImage(`${import.meta.env.BASE_URL}${photoById(id).src}`)
-        imagesRef.current[id] = img
-        if (!cancelled) setLoaded((n) => n + 1)
+    let alive = true
+    const ids = [...new Set(SHOWCASE.map((s) => s.photo))]
+    Promise.all([
+      warmFonts(),
+      ...ids.map(async (id) => {
+        imagesRef.current[id] = await loadImage(`${import.meta.env.BASE_URL}${photoById(id).src}`)
       }),
-    ).catch(() => {})
-    return () => {
-      cancelled = true
-    }
+    ])
+      .then(() => alive && setReady(true))
+      .catch(() => alive && setReady(true))
+    return () => { alive = false }
   }, [])
 
+  // phase timeline per slide: raw → color → type → done → next slide
   useEffect(() => {
     if (!ready) return undefined
-    const timer = window.setInterval(() => {
-      if (!pausedRef.current) setIndex((value) => (value + 1) % SHOWCASE.length)
-    }, 5200)
-    return () => window.clearInterval(timer)
-  }, [ready])
+    setPhase(0)
+    const t = [900, 2000, 3100].map((ms, i) => setTimeout(() => setPhase(i + 1), ms))
+    const next = setTimeout(() => setIndex((v) => (v + 1) % SHOWCASE.length), 6600)
+    return () => { t.forEach(clearTimeout); clearTimeout(next) }
+  }, [index, ready])
 
   useEffect(() => {
-    if (!ready) return undefined
+    if (!ready) return
     const item = SHOWCASE[index]
     const img = imagesRef.current[item.photo]
-    if (!img) return undefined
-    setFading(true)
-    const timer = window.setTimeout(() => {
-      renderToCanvas(
-        canvasRef.current,
-        { ...BASE_STATE, ...item.style, title: item.title, subtitle: item.subtitle },
-        img,
-        { watermark: false },
-      )
-      setFading(false)
-    }, 240)
-    setStage(0)
-    const stepTimers = [700, 1500, 2300].map((ms, i) => window.setTimeout(() => setStage(i + 1), ms))
-    return () => {
-      window.clearTimeout(timer)
-      stepTimers.forEach((t) => window.clearTimeout(t))
-    }
-  }, [index, ready, Boolean(imagesRef.current[SHOWCASE[index].photo]), loaded > 0])
+    if (!img || !canvasRef.current) return
+    const full = { ...BASE_STATE, ...item.style, title: item.title, subtitle: item.subtitle }
+    let state = { ...full, ...RAW }
+    if (phase >= 1) state = { ...full, title: '', subtitle: '', frame: 'none' }
+    if (phase >= 2) state = full
+    renderToCanvas(canvasRef.current, state, img, { watermark: false })
+  }, [phase, index, ready])
 
-  const onTilt = (event) => {
-    const el = tiltRef.current
+  const onMove = (e) => {
+    const el = stageRef.current
     if (!el) return
     const r = el.getBoundingClientRect()
-    const x = (event.clientX - r.left) / r.width - 0.5
-    const y = (event.clientY - r.top) / r.height - 0.5
-    el.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`)
-    el.style.setProperty('--ry', `${(x * 10).toFixed(2)}deg`)
+    const x = (e.clientX - r.left) / r.width - 0.5
+    const y = (e.clientY - r.top) / r.height - 0.5
+    el.style.setProperty('--rx', `${(-y * 6).toFixed(2)}deg`)
+    el.style.setProperty('--ry', `${(x * 8).toFixed(2)}deg`)
     el.style.setProperty('--gx', `${(x + 0.5) * 100}%`)
     el.style.setProperty('--gy', `${(y + 0.5) * 100}%`)
   }
-  const resetTilt = () => {
-    const el = tiltRef.current
-    if (!el) return
-    el.style.setProperty('--rx', '0deg')
-    el.style.setProperty('--ry', '0deg')
+  const onLeave = () => {
+    stageRef.current?.style.setProperty('--rx', '0deg')
+    stageRef.current?.style.setProperty('--ry', '0deg')
   }
 
+  const item = SHOWCASE[index]
+
   return (
-    <section className="hero" id="top">
-      <div className="container hero__grid">
-        <div className="hero__copy">
-          <p className="eyebrow">
-            <span className="eyebrow__rule" aria-hidden />
-            Веб-сервис обложек · 16:9 и 9:16
-          </p>
-
-          <h1 className="display hero__title">
-            Обложка,
-            <br />
-            на которую <em className="hero__em">кликают</em>
-            <span className="hero__dot">.</span>
-          </h1>
-
-          <p className="lede">
-            CoverCraft собирает превью для видео за минуты, а не за вечер. Пресеты, типографика,
-            цветокоррекция и проверка композиции — в одном окне браузера.
-          </p>
-
-          <div className="hero__actions">
-            <a className="btn btn--solid magnetic" href="#editor" data-demo="hero-cta">
-              Собрать обложку
-              <span className="btn__arrow" aria-hidden>
-                →
-              </span>
-            </a>
-            <a className="btn btn--ghost magnetic" href="#presets">
-              Смотреть пресеты
-            </a>
-          </div>
-
-          <ul className="hero__meta">
-            <li>Без установки</li>
-            <li>Фото не покидает браузер</li>
-            <li>Шрифты SIL OFL</li>
-          </ul>
+    <section className="hero2" id="top">
+      <div className="hero2__glow" aria-hidden />
+      <div className="container hero2__head">
+        <p className="eyebrow hero2__eyebrow">
+          <span className="eyebrow__rule" aria-hidden />
+          Веб-сервис обложек · 16:9 и 9:16 · ИИ-сборка
+        </p>
+        <h1 className="display hero2__title">
+          <span className="hero2__line">Обложка, на которую</span>
+          <span className="hero2__line"><em className="hero2__em">кликают</em><span className="hero__dot">.</span> За минуту.</span>
+        </h1>
+        <p className="lede hero2__lede">
+          Опишите идею словами — CoverCraft подберёт цвет, шрифт и композицию, проверит читаемость
+          и отдаст готовый файл. Прямо в браузере, без установки.
+        </p>
+        <div className="hero2__actions">
+          <a className="btn btn--solid btn--lg magnetic" href="#editor" data-demo="hero-cta">
+            Собрать обложку <span className="btn__arrow" aria-hidden>→</span>
+          </a>
+          <a className="hero2__ai magnetic" href="#editor" data-demo="hero-ai">
+            <span className="hero2__ai-star" aria-hidden>✦</span> Попробовать ИИ-сборку
+          </a>
         </div>
+      </div>
 
-        <div className="hero__art">
-          <figure
-            ref={tiltRef}
-            className="cover-card is-tilt"
-            onMouseMove={onTilt}
-            onMouseEnter={() => {
-              pausedRef.current = true
-            }}
-            onMouseLeave={() => {
-              pausedRef.current = false
-              resetTilt()
-            }}
-          >
-            <span className="cover-card__shine" aria-hidden />
-            <div className="cover-card__frame">
-              <canvas
-                ref={canvasRef}
-                className={`cover-card__canvas ${fading ? 'is-fading' : ''}`}
-                width={1280}
-                height={720}
-                aria-label={`Пример обложки в пресете «${SHOWCASE[index].name}»`}
-              />
-              <span className="cover-card__badge">1280 × 720</span>
-              <span className="cover-card__index mono">0{index + 1}</span>
-              <span key={index} className="cover-card__scan" aria-hidden />
+      <div className="container">
+        <div className="hero2__stage" ref={stageRef} onMouseMove={onMove} onMouseLeave={onLeave}>
+          <div className="hero2__window">
+            <div className="hero2__bar">
+              <span className="hero2__dots" aria-hidden><i /><i /><i /></span>
+              <span className="mono">covercraft · {item.name}</span>
+              <span className="mono hero2__res">1280 × 720</span>
             </div>
-            <ol className="build-steps mono" aria-hidden>
-              {['фото', 'цвет', 'текст', 'готово'].map((label, i) => (
-                <li key={label} className={stage >= i ? 'is-on' : ''}>
-                  <i />
-                  {label}
-                </li>
+            <div className="hero2__canvas">
+              <canvas ref={canvasRef} width={1280} height={720} aria-label={`Пример: ${item.name}`} />
+              <span key={`${index}-${phase}`} className="hero2__scan" aria-hidden />
+              <span className="hero2__shine" aria-hidden />
+              {phase >= 3 && (
+                <span className="hero2__score" key={`s${index}`}>
+                  <b>{item.chips[3].match(/\d+/)[0]}</b>/100 · читается в ленте
+                </span>
+              )}
+            </div>
+            <ol className="hero2__phases mono" aria-hidden>
+              {PHASES.map((p, i) => (
+                <li key={p} className={phase >= i ? 'is-on' : ''}><i />{p}</li>
               ))}
             </ol>
-            <figcaption className="cover-card__caption">
-              <span className="mono">{SHOWCASE[index].name}</span>
-              <span className="mono dim">живой рендер · меняется сам</span>
-            </figcaption>
-          </figure>
-
-          <div className="hero__note">
-            <span className="mono">01</span>
-            <p>
-              Это не скриншот. Превью справа рисуется в браузере тем же движком, что и в редакторе
-              ниже.
-            </p>
           </div>
+
+          {item.chips.slice(0, 3).map((chip, i) => (
+            <span
+              key={`${index}-${chip}`}
+              className={`hero2__chip hero2__chip--${i} ${phase >= Math.min(i + 1, 2) ? 'is-on' : ''}`}
+            >
+              {chip}
+            </span>
+          ))}
         </div>
       </div>
 
       <div className="hero__foot container">
-        <span className="mono">Прокрутите — редактор сразу под заголовком</span>
+        <span className="mono">Фото не покидает браузер</span>
         <span className="hero__foot-line" aria-hidden />
-        <span className="mono">JPEG / PNG · до 2 МБ</span>
+        <span className="mono">JPEG / PNG · до 2 МБ · safe zone YouTube / Shorts / TikTok</span>
       </div>
     </section>
   )
