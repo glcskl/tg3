@@ -3799,3 +3799,55 @@ details[open] .faq__plus::after {
 @media (prefers-reduced-motion: reduce) {
   .hero__title, .hero .eyebrow, .hero .lede, .hero__actions, .hero__meta, .hero__art, .cover-card__scan { animation: none; }
 }
+
+/* ------------------------------------------------------------
+   Presets & process motion
+   ------------------------------------------------------------ */
+
+.preset-card { --px: 50%; --py: 50%; transition: transform 0.5s var(--ease); }
+.preset-card:hover { transform: translateY(-6px); }
+.preset-card__frame { position: relative; overflow: hidden; }
+.preset-card__frame canvas { transition: transform 0.9s var(--ease), filter 0.6s var(--ease); }
+.preset-card:hover .preset-card__frame canvas { transform: scale(1.06); filter: saturate(1.12) contrast(1.04); }
+.preset-card__frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(320px circle at var(--px) var(--py), rgba(255, 238, 205, 0.32), transparent 50%);
+  opacity: 0;
+  transition: opacity 0.4s var(--ease);
+  mix-blend-mode: soft-light;
+}
+.preset-card:hover .preset-card__frame::after { opacity: 1; }
+
+.steps { position: relative; }
+.steps__rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.steps__rail i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--terra), #e8a23a);
+  transform-origin: left;
+  transform: scaleX(var(--how, 0));
+  transition: transform 0.2s linear;
+}
+.step { transition: opacity 0.6s var(--ease), transform 0.6s var(--ease); }
+.step:not(.is-lit) { opacity: 0.45; }
+.step.is-lit .step__num { color: var(--terra); }
+.step.is-lit h3 { transform: translateX(4px); }
+.step h3 { transition: transform 0.6s var(--ease); }
+
+.compare__time { display: inline-block; transition: transform 0.6s var(--ease); }
+.compare__col:hover .compare__time { transform: scale(1.06); }
+
+.header, .site-header { backdrop-filter: saturate(1.2) blur(10px); }
+
+@media (max-width: 760px) { .steps__rail { display: none; } }
