@@ -88,6 +88,8 @@ export default function Hero() {
   const [index, setIndex] = useState(0)
   const [fading, setFading] = useState(false)
   const [ready, setReady] = useState(false)
+  const [stage, setStage] = useState(0)
+  const tiltRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -129,8 +131,31 @@ export default function Hero() {
       )
       setFading(false)
     }, 240)
-    return () => window.clearTimeout(timer)
+    setStage(0)
+    const stepTimers = [700, 1500, 2300].map((ms, i) => window.setTimeout(() => setStage(i + 1), ms))
+    return () => {
+      window.clearTimeout(timer)
+      stepTimers.forEach((t) => window.clearTimeout(t))
+    }
   }, [index, ready])
+
+  const onTilt = (event) => {
+    const el = tiltRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const x = (event.clientX - r.left) / r.width - 0.5
+    const y = (event.clientY - r.top) / r.height - 0.5
+    el.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`)
+    el.style.setProperty('--ry', `${(x * 10).toFixed(2)}deg`)
+    el.style.setProperty('--gx', `${(x + 0.5) * 100}%`)
+    el.style.setProperty('--gy', `${(y + 0.5) * 100}%`)
+  }
+  const resetTilt = () => {
+    const el = tiltRef.current
+    if (!el) return
+    el.style.setProperty('--rx', '0deg')
+    el.style.setProperty('--ry', '0deg')
+  }
 
   return (
     <section className="hero" id="top">
@@ -144,7 +169,7 @@ export default function Hero() {
           <h1 className="display hero__title">
             Обложка,
             <br />
-            на которую <em>кликают</em>
+            на которую <em className="hero__em">кликают</em>
             <span className="hero__dot">.</span>
           </h1>
 
@@ -154,13 +179,13 @@ export default function Hero() {
           </p>
 
           <div className="hero__actions">
-            <a className="btn btn--solid" href="#editor">
+            <a className="btn btn--solid magnetic" href="#editor" data-demo="hero-cta">
               Собрать обложку
               <span className="btn__arrow" aria-hidden>
                 →
               </span>
             </a>
-            <a className="btn btn--ghost" href="#presets">
+            <a className="btn btn--ghost magnetic" href="#presets">
               Смотреть пресеты
             </a>
           </div>
@@ -174,14 +199,18 @@ export default function Hero() {
 
         <div className="hero__art">
           <figure
-            className="cover-card"
+            ref={tiltRef}
+            className="cover-card is-tilt"
+            onMouseMove={onTilt}
             onMouseEnter={() => {
               pausedRef.current = true
             }}
             onMouseLeave={() => {
               pausedRef.current = false
+              resetTilt()
             }}
           >
+            <span className="cover-card__shine" aria-hidden />
             <div className="cover-card__frame">
               <canvas
                 ref={canvasRef}
@@ -192,7 +221,16 @@ export default function Hero() {
               />
               <span className="cover-card__badge">1280 × 720</span>
               <span className="cover-card__index mono">0{index + 1}</span>
+              <span key={index} className="cover-card__scan" aria-hidden />
             </div>
+            <ol className="build-steps mono" aria-hidden>
+              {['фото', 'цвет', 'текст', 'готово'].map((label, i) => (
+                <li key={label} className={stage >= i ? 'is-on' : ''}>
+                  <i />
+                  {label}
+                </li>
+              ))}
+            </ol>
             <figcaption className="cover-card__caption">
               <span className="mono">{SHOWCASE[index].name}</span>
               <span className="mono dim">живой рендер · меняется сам</span>
