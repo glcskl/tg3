@@ -7,3 +7,4 @@ __pycache__/
 server/cloudflare-worker/.dev.vars
 server/cloudflare-worker/node_modules/
 server/cloudflare-worker/.wrangler/
+_media/
