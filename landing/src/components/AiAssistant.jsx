@@ -42,7 +42,7 @@ export default function AiAssistant({ state, onApply, onOpenTab }) {
   const [prompt, setPrompt] = useState('')
   const [code, setCode] = useState(() => getInviteCode())
   const [endpoint, setEndpoint] = useState(() => getEndpoint())
-  const [showSettings, setShowSettings] = useState(() => !getEndpoint())
+  const [showSettings, setShowSettings] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
@@ -145,6 +145,29 @@ export default function AiAssistant({ state, onApply, onOpenTab }) {
         ))}
       </div>
 
+      <button
+        type="button"
+        className={`ai-btn ${busy ? 'is-busy' : ''}`}
+        onClick={generate}
+        disabled={busy}
+        data-demo="ai-go"
+      >
+        <span className="ai-btn__glow" aria-hidden />
+        <span className="ai-btn__inner">
+          <span className="ai-btn__spark" aria-hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="currentColor" />
+              <path d="M19 2l.8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8z" fill="currentColor" opacity=".7" />
+            </svg>
+          </span>
+          <span className="ai-btn__label">
+            {busy ? 'Собираем план' : connected ? 'Собрать с нейросетью' : 'Собрать с ИИ'}
+            {busy && <span className="ai-btn__dots" aria-hidden><i /><i /><i /></span>}
+          </span>
+          <span className="ai-btn__tag mono">{connected ? 'LLM → JSON' : 'демо · локально'}</span>
+        </span>
+      </button>
+
       <div className="ai__access">
         <div className="ai__access-head">
           <span className="mono">Доступ</span>
@@ -192,29 +215,6 @@ export default function AiAssistant({ state, onApply, onOpenTab }) {
           Админ-панель кодов →
         </button>
       </div>
-
-      <button
-        type="button"
-        className={`ai-btn ${busy ? 'is-busy' : ''}`}
-        onClick={generate}
-        disabled={busy}
-        data-demo="ai-go"
-      >
-        <span className="ai-btn__glow" aria-hidden />
-        <span className="ai-btn__inner">
-          <span className="ai-btn__spark" aria-hidden>
-            <svg viewBox="0 0 24 24" width="18" height="18">
-              <path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="currentColor" />
-              <path d="M19 2l.8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8z" fill="currentColor" opacity=".7" />
-            </svg>
-          </span>
-          <span className="ai-btn__label">
-            {busy ? 'Собираем план' : connected ? 'Собрать с нейросетью' : 'Собрать с ИИ'}
-            {busy && <span className="ai-btn__dots" aria-hidden><i /><i /><i /></span>}
-          </span>
-          <span className="ai-btn__tag mono">{connected ? 'LLM → JSON' : 'демо · локально'}</span>
-        </span>
-      </button>
 
       {error && (
         <p className="ai__error" role="alert">

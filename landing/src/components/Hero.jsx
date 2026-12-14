@@ -89,6 +89,7 @@ export default function Hero() {
   const [fading, setFading] = useState(false)
   const [ready, setReady] = useState(false)
   const [stage, setStage] = useState(0)
+  const [loaded, setLoaded] = useState(0)
   const tiltRef = useRef(null)
 
   useEffect(() => {
@@ -101,6 +102,7 @@ export default function Hero() {
       ids.map(async (id) => {
         const img = await loadImage(`${import.meta.env.BASE_URL}${photoById(id).src}`)
         imagesRef.current[id] = img
+        if (!cancelled) setLoaded((n) => n + 1)
       }),
     ).catch(() => {})
     return () => {
@@ -137,7 +139,7 @@ export default function Hero() {
       window.clearTimeout(timer)
       stepTimers.forEach((t) => window.clearTimeout(t))
     }
-  }, [index, ready])
+  }, [index, ready, Boolean(imagesRef.current[SHOWCASE[index].photo]), loaded > 0])
 
   const onTilt = (event) => {
     const el = tiltRef.current

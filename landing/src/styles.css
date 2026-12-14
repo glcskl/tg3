@@ -3758,7 +3758,11 @@ details[open] .faq__plus::after {
   list-style: none;
   display: flex;
   gap: 6px;
-  margin: 14px 0 0;
+  margin: 18px 0 0;
+  position: relative;
+  z-index: 1;
+  background: var(--paper);
+  padding: 8px 0 0;
   padding: 0;
 }
 
@@ -3851,3 +3855,6 @@ details[open] .faq__plus::after {
 .header, .site-header { backdrop-filter: saturate(1.2) blur(10px); }
 
 @media (max-width: 760px) { .steps__rail { display: none; } }
+
+.ai .ai-btn { margin: 4px 0 14px; }
+.toast { max-width: 360px; }
