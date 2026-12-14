@@ -158,6 +158,7 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
   const [toast, setToast] = useState(null)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState('ai')
+  const [aiFlash, setAiFlash] = useState(0)
 
   const fmt = formatOf(state)
   const score = scoreCover(meta, state)
@@ -219,6 +220,7 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
         if (patch.layerOrder) next.layerOrder = [...patch.layerOrder]
         return next
       })
+      setAiFlash((v) => v + 1)
       showToast('ИИ-план применён: проверьте текст, слои и сетку')
     },
     [setState, showToast],
@@ -449,14 +451,21 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
                 <button type="button" className="stage__tool mono" onClick={() => setTab('guides')}>
                   {guide.name}
                 </button>
-                <button type="button" className="stage__tool mono" onClick={() => setTab('ai')}>
-                  ✦ ИИ
+                <button
+                  type="button"
+                  className={`stage__ai ${tab === 'ai' ? 'is-on' : ''}`}
+                  onClick={() => setTab('ai')}
+                  data-demo="ai-tool"
+                >
+                  <span className="stage__ai-star" aria-hidden>✦</span>
+                  ИИ-сборка
                 </button>
               </div>
             </div>
 
             <div className={`stage__canvas${fmt.h > fmt.w ? ' stage__canvas--vertical' : ''}`}>
               <canvas ref={canvasRef} width={fmt.w} height={fmt.h} />
+              {aiFlash > 0 && <span key={aiFlash} className="stage__ai-sweep" aria-hidden />}
               {!account.pro && <span className="stage__watermark mono">free · водяной знак</span>}
             </div>
 

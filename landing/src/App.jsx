@@ -79,6 +79,21 @@ export default function App() {
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    if (window.matchMedia('(hover: none)').matches) return undefined
+    const onMove = (event) => {
+      document.querySelectorAll('.magnetic').forEach((el) => {
+        const r = el.getBoundingClientRect()
+        const dx = event.clientX - (r.left + r.width / 2)
+        const dy = event.clientY - (r.top + r.height / 2)
+        const near = Math.hypot(dx, dy) < Math.max(r.width, r.height)
+        el.style.transform = near ? `translate(${dx * 0.18}px, ${dy * 0.28}px)` : ''
+      })
+    }
+    window.addEventListener('pointermove', onMove)
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [])
+
   const openPaywall = (mode) => setPaywall(mode || 'features')
 
   const activatePro = () => {

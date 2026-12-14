@@ -19,7 +19,24 @@ const STEPS = [
   },
 ]
 
+import { useEffect, useRef, useState } from 'react'
+
 export default function How() {
+  const ref = useRef(null)
+  const [progress, setProgress] = useState(0)
+  useEffect(() => {
+    const onScroll = () => {
+      const el = ref.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const h = window.innerHeight
+      setProgress(Math.min(1, Math.max(0, (h * 0.8 - r.top) / (r.height * 0.9))))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
   return (
     <section className="section how" id="how">
       <div className="container">
@@ -33,9 +50,14 @@ export default function How() {
           </h2>
         </div>
 
-        <div className="steps">
+        <div className="steps" ref={ref} style={{ '--how': progress }}>
+          <span className="steps__rail" aria-hidden><i /></span>
           {STEPS.map((step, index) => (
-            <article className="step" key={step.num} style={{ '--step': index }}>
+            <article
+              className={`step ${progress > index / 3 + 0.05 ? 'is-lit' : ''}`}
+              key={step.num}
+              style={{ '--step': index }}
+            >
               <div className="step__top">
                 <span className="mono step__num">{step.num}</span>
                 <span className="step__line" aria-hidden />

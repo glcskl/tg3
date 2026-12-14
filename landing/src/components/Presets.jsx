@@ -40,8 +40,15 @@ function PresetCard({ preset, onApply }) {
     }
   }, [preset])
 
+  const onMove = (event) => {
+    const el = event.currentTarget
+    const r = el.getBoundingClientRect()
+    el.style.setProperty('--px', `${((event.clientX - r.left) / r.width) * 100}%`)
+    el.style.setProperty('--py', `${((event.clientY - r.top) / r.height) * 100}%`)
+  }
+
   return (
-    <article className="preset-card">
+    <article className="preset-card" onMouseMove={onMove} data-demo={`preset-${preset.id}`}>
       <button type="button" className="preset-card__frame" onClick={() => onApply(preset.id)}>
         <canvas ref={canvasRef} width={1280} height={720} aria-label={`Пресет «${preset.name}»`} />
         <span className="preset-card__hover">Применить</span>
