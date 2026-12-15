@@ -63,6 +63,12 @@ function applyAliases(source, patch) {
     accentColor: 'gradientFrom',
     safeZone: 'guide',
     stylePreset: 'look',
+    textX: 'textOffsetX',
+    textY: 'textOffsetY',
+    offsetX: 'textOffsetX',
+    offsetY: 'textOffsetY',
+    positionX: 'textOffsetX',
+    positionY: 'textOffsetY',
   }
   for (const [from, to] of Object.entries(aliases)) {
     if (source[from] !== undefined && source[to] === undefined) source[to] = source[from]
@@ -134,6 +140,8 @@ export function normalizePlan(raw) {
     lineHeight: [0.9, 1.4],
     letterSpacing: [-3, 14],
     rotation: [-15, 15],
+    textOffsetX: [-1, 1],
+    textOffsetY: [-1, 1],
     subtitleOpacity: [0, 1],
     strokeWidth: [0, 16],
     shadowBlur: [0, 60],

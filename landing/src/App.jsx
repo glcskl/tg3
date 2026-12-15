@@ -40,6 +40,7 @@ const TICKER = [
   'ИИ-план по JSON',
   'safe zone YouTube / Shorts / TikTok',
   'градиентный текст',
+  '55 локальных шрифтов',
   'рендер в браузере',
   'JPEG / PNG до 2 МБ',
   'проверка композиции',
@@ -105,7 +106,13 @@ export default function App() {
   const applyPreset = (id) => {
     const preset = PRESETS.find((item) => item.id === id)
     if (!preset) return
-    setCover((current) => ({ ...current, preset: id, ...preset.style }))
+    setCover((current) => ({
+      ...current,
+      preset: id,
+      textOffsetX: 0,
+      textOffsetY: 0,
+      ...preset.style,
+    }))
     document.getElementById('editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 

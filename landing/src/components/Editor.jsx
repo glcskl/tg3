@@ -14,6 +14,7 @@ import {
   PHOTOS,
   POSITIONS,
   PRESETS,
+  fontById,
   formatOf,
   layerOf,
   lookById,
@@ -24,6 +25,7 @@ import { loadImage, renderCover, renderToCanvas, warmFonts } from '../lib/render
 import { scoreCover } from '../lib/score.js'
 import { FREE_LIMIT, registerExport, remaining } from '../lib/account.js'
 import AiAssistant from './AiAssistant.jsx'
+import FontLibrary from './FontLibrary.jsx'
 
 const imageCache = new Map()
 
@@ -31,6 +33,7 @@ const TABS = [
   { id: 'ai', name: 'ИИ-сборка', note: 'текст → настройки' },
   { id: 'photo', name: 'Фото', note: 'свет и цвет' },
   { id: 'text', name: 'Текст', note: 'типографика' },
+  { id: 'fonts', name: 'Шрифты', note: `${FONTS.length} гарнитур` },
   { id: 'layers', name: 'Слои', note: 'порядок и режимы' },
   { id: 'guides', name: 'Сетки', note: 'safe zone' },
 ]
@@ -74,6 +77,8 @@ function toBlob(canvas, type, quality) {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('empty blob'))), type, quality)
   })
 }
+
+const clampOffset = (value) => Math.min(1, Math.max(-1, value))
 
 function ChipRow({ label, options, value, onChange, disabled = false }) {
   return (
@@ -152,6 +157,7 @@ function SelectField({ label, value, options, onChange, disabled = false }) {
 export default function Editor({ state, setState, account, setAccount, onOpenPaywall }) {
   const canvasRef = useRef(null)
   const objectUrlRef = useRef(null)
+  const dragRef = useRef(null)
   const [img, setImg] = useState(null)
   const [meta, setMeta] = useState(null)
   const [uploaded, setUploaded] = useState(null)
@@ -159,6 +165,7 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState('ai')
   const [aiFlash, setAiFlash] = useState(0)
+  const [dragging, setDragging] = useState(false)
 
   const fmt = formatOf(state)
   const score = scoreCover(meta, state)
@@ -172,6 +179,8 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
   const backgroundLayer = layerOf(state, 'background')
   const titleLocked = titleLayer.locked
   const subtitleLocked = subtitleLayer.locked
+  const textLocked = titleLocked || subtitleLocked
+  const activeFont = fontById(state.font)
   const update = useCallback((patch) => setState((current) => ({ ...current, ...patch })), [setState])
 
   const showToast = useCallback((text) => {
@@ -211,6 +220,8 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
     (patch) => {
       setState((current) => {
         const next = { ...current, ...patch }
+        if (patch.position !== undefined && patch.textOffsetY === undefined) next.textOffsetY = 0
+        if (patch.align !== undefined && patch.textOffsetX === undefined) next.textOffsetX = 0
         if (patch.layers) {
           next.layers = { ...(current.layers || {}) }
           for (const [id, layer] of Object.entries(patch.layers)) {
@@ -295,10 +306,58 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
     update({ photo })
   }
 
+  function onCanvasPointerDown(event) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (textLocked) {
+      showToast('Снимите блокировку текста, чтобы двигать его по кадру')
+      return
+    }
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    dragRef.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      offsetX: Number(state.textOffsetX || 0),
+      offsetY: Number(state.textOffsetY || 0),
+      width: rect.width,
+      height: rect.height,
+    }
+    setDragging(true)
+  }
+
+  function onCanvasPointerMove(event) {
+    const drag = dragRef.current
+    if (!drag || drag.id !== event.pointerId) return
+    event.preventDefault()
+    const dx = (event.clientX - drag.x) / drag.width
+    const dy = (event.clientY - drag.y) / drag.height
+    update({
+      textOffsetX: Number(clampOffset(drag.offsetX + dx / 0.45).toFixed(3)),
+      textOffsetY: Number(clampOffset(drag.offsetY + dy / 0.45).toFixed(3)),
+    })
+  }
+
+  function endCanvasDrag(event) {
+    const drag = dragRef.current
+    if (!drag || drag.id !== event.pointerId) return
+    try {
+      event.currentTarget.releasePointerCapture?.(event.pointerId)
+    } catch {
+      /* указатель уже отпущен */
+    }
+    dragRef.current = null
+    setDragging(false)
+  }
+
   function applyPreset(id) {
     const preset = PRESETS.find((item) => item.id === id)
     if (!preset) return
-    update({ preset: id, ...preset.style })
+    update({ preset: id, textOffsetX: 0, textOffsetY: 0, ...preset.style })
   }
 
   function applyLook(id) {
@@ -332,6 +391,8 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
       effect: pick(EFFECTS),
       position: pick(POSITIONS),
       align: pick(ALIGNS),
+      textOffsetX: 0,
+      textOffsetY: 0,
       frame: Math.random() > 0.78 ? 'polaroid' : Math.random() > 0.86 ? 'bars' : 'none',
       temp: Number((Math.random() * 1.1 - 0.55).toFixed(2)),
       contrast: Number((1 + Math.random() * 0.24).toFixed(2)),
@@ -346,9 +407,9 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
   }
 
   function centerText(axis) {
-    if (axis === 'x') update({ align: 'center' })
-    else if (axis === 'y') update({ position: 'center' })
-    else update({ align: 'center', position: 'center' })
+    if (axis === 'x') update({ align: 'center', textOffsetX: 0 })
+    else if (axis === 'y') update({ position: 'center', textOffsetY: 0 })
+    else update({ align: 'center', position: 'center', textOffsetX: 0, textOffsetY: 0 })
   }
 
   async function exportCover(type) {
@@ -463,9 +524,23 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
               </div>
             </div>
 
-            <div className={`stage__canvas${fmt.h > fmt.w ? ' stage__canvas--vertical' : ''}`}>
+            <div
+              className={`stage__canvas${fmt.h > fmt.w ? ' stage__canvas--vertical' : ''}${
+                dragging ? ' is-dragging' : ''
+              }`}
+              onPointerDown={onCanvasPointerDown}
+              onPointerMove={onCanvasPointerMove}
+              onPointerUp={endCanvasDrag}
+              onPointerCancel={endCanvasDrag}
+              onLostPointerCapture={endCanvasDrag}
+            >
               <canvas ref={canvasRef} width={fmt.w} height={fmt.h} />
               {aiFlash > 0 && <span key={aiFlash} className="stage__ai-sweep" aria-hidden />}
+              {!textLocked && (
+                <span className="stage__drag-hint mono" aria-hidden>
+                  перетащите текст
+                </span>
+              )}
               {!account.pro && <span className="stage__watermark mono">free · водяной знак</span>}
             </div>
 
@@ -766,12 +841,19 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
                         Сбросить типографику
                       </button>
                     </div>
-                    <ChipRow
+                    <SelectField
                       label="Шрифт"
-                      options={FONTS}
                       value={state.font}
+                      options={FONTS}
+                      disabled={textLocked}
                       onChange={(v) => update({ font: v })}
                     />
+                    <div className="font-current mono">
+                      {activeFont.group} · {activeFont.note}
+                      <button type="button" className="link-btn" onClick={() => setTab('fonts')}>
+                        библиотека шрифтов →
+                      </button>
+                    </div>
                     <ChipRow
                       label="Эффект текста"
                       options={EFFECTS}
@@ -782,14 +864,48 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
                       label="Позиция"
                       options={POSITIONS}
                       value={state.position}
-                      onChange={(v) => update({ position: v })}
+                      onChange={(v) => update({ position: v, textOffsetY: 0 })}
                     />
                     <ChipRow
                       label="Выравнивание"
                       options={ALIGNS}
                       value={state.align}
-                      onChange={(v) => update({ align: v })}
+                      onChange={(v) => update({ align: v, textOffsetX: 0 })}
                     />
+                    <p className="group__note">
+                      Перетащите текст прямо на холсте или задайте сдвиг ползунками. Кнопки позиции и
+                      выравнивания возвращают текст к привязке.
+                    </p>
+                    <div className="slider-pair">
+                      <Slider
+                        label="Сдвиг по X"
+                        value={Math.round((state.textOffsetX || 0) * 100)}
+                        min={-100}
+                        max={100}
+                        step={1}
+                        disabled={textLocked}
+                        onChange={(v) => update({ textOffsetX: v / 100 })}
+                        display={`${Math.round((state.textOffsetX || 0) * 100)}%`}
+                      />
+                      <Slider
+                        label="Сдвиг по Y"
+                        value={Math.round((state.textOffsetY || 0) * 100)}
+                        min={-100}
+                        max={100}
+                        step={1}
+                        disabled={textLocked}
+                        onChange={(v) => update({ textOffsetY: v / 100 })}
+                        display={`${Math.round((state.textOffsetY || 0) * 100)}%`}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      disabled={textLocked}
+                      onClick={() => update({ textOffsetX: 0, textOffsetY: 0 })}
+                    >
+                      Сбросить свободную позицию
+                    </button>
                     <ChipRow
                       label="Рамка"
                       options={FRAMES}
@@ -982,6 +1098,14 @@ export default function Editor({ state, setState, account, setAccount, onOpenPay
                     />
                   </div>
                 </>
+              )}
+
+              {tab === 'fonts' && (
+                <FontLibrary
+                  value={state.font}
+                  disabled={textLocked}
+                  onSelect={(id) => update({ font: id })}
+                />
               )}
 
               {tab === 'layers' && (

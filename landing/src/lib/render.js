@@ -1,16 +1,12 @@
-import { BLEND_MODES, DEFAULT_LAYER_ORDER, formatOf, layerOf } from './presets.js'
+import { BLEND_MODES, DEFAULT_LAYER_ORDER, FONTS, formatOf, layerOf } from './presets.js'
 
 const INK = '#17140F'
 const PAPER = '#F7F2E7'
 
-const STACKS = {
-  unbounded: "Unbounded, 'Golos Text', system-ui, sans-serif",
-  oswald: "Oswald, 'Golos Text', system-ui, sans-serif",
-  playfair: "'Playfair Display', Georgia, serif",
-  cormorant: "'Cormorant Garamond', Georgia, serif",
-  golos: "'Golos Text', system-ui, sans-serif",
-}
-const WEIGHTS = { unbounded: 600, oswald: 500, playfair: 700, cormorant: 600, golos: 600 }
+const STACKS = Object.fromEntries(
+  FONTS.map((font) => [font.id, `'${font.family}', ${font.fallback || 'system-ui, sans-serif'}`]),
+)
+const WEIGHTS = Object.fromEntries(FONTS.map((font) => [font.id, font.weight]))
 
 const scratch = document.createElement('canvas')
 scratch.width = 64
@@ -60,19 +56,28 @@ export function fontString(id, size) {
   return `${WEIGHTS[id] || 600} ${size}px ${fontStack(id)}`
 }
 
-export async function warmFonts() {
-  if (!document.fonts) return
+let warmPromise = null
+
+export function warmFonts() {
+  if (warmPromise) return warmPromise
+  if (!document.fonts) {
+    warmPromise = Promise.resolve()
+    return warmPromise
+  }
   const jobs = []
   for (const id of Object.keys(STACKS)) {
     jobs.push(document.fonts.load(fontString(id, 100), 'АБВ abc 123'))
   }
   jobs.push(document.fonts.load('500 20px "JetBrains Mono"', 'COVERCRAFT 01'))
   jobs.push(document.fonts.load('400 20px "Golos Text"', 'Обложка'))
-  try {
-    await Promise.all(jobs)
-  } catch {
-    /* шрифт не загрузился — останутся системные */
-  }
+  warmPromise = Promise.all(jobs)
+    .catch(() => {
+      /* шрифт не загрузился — останутся системные */
+    })
+    .then(() => {
+      warmPromise = Promise.resolve()
+    })
+  return warmPromise
 }
 
 export function hexToRgb(color) {
@@ -322,6 +327,63 @@ function anchorY(s, area, blockH, size) {
   if (s.position === 'top') return area.y + size * 0.86
   if (s.position === 'center') return area.y + (area.h - blockH) / 2 + size * 0.86
   return area.y + area.h - blockH + size * 0.86
+}
+
+function anchorXFor(s, area) {
+  if (s.align === 'right') return area.x + area.w
+  if (s.align === 'center') return area.x + area.w / 2
+  return area.x
+}
+
+function textWidth(ctx, s, l, W) {
+  const scale = W / 1280
+  ctx.save()
+  ctx.font = fontString(s.font, l.size)
+  if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${Number(s.letterSpacing || 0) * scale}px`
+  const width = l.lines.reduce((max, line) => Math.max(max, ctx.measureText(line).width), 0)
+  ctx.restore()
+  return Math.max(1, width)
+}
+
+/** Свободное перетаскивание текста: сдвигаем якорь, но не даём тексту уйти за кадр. */
+function applyTextOffset(ctx, s, l, baseArea, W, H) {
+  const offX = clamp(Number(s.textOffsetX || 0), -1, 1)
+  const offY = clamp(Number(s.textOffsetY || 0), -1, 1)
+  if (!offX && !offY) return baseArea
+
+  const area = { ...baseArea }
+  const margin = Math.round(Math.min(W, H) * 0.02)
+
+  if (offX) {
+    const width = textWidth(ctx, s, l, W)
+    const baseX = anchorXFor(s, baseArea)
+    const minX =
+      s.align === 'left'
+        ? margin
+        : s.align === 'right'
+          ? width + margin
+          : width / 2 + margin
+    const maxX =
+      s.align === 'left'
+        ? W - width - margin
+        : s.align === 'right'
+          ? W - margin
+          : W - width / 2 - margin
+    const targetX = clamp(baseX + offX * W * 0.45, minX, Math.max(minX, maxX))
+    area.x += targetX - baseX
+  }
+
+  if (offY) {
+    const baseTop = anchorY(s, baseArea, l.blockH, l.size) - l.size * 0.86
+    const targetTop = clamp(
+      baseTop + offY * H * 0.45,
+      margin,
+      Math.max(margin, H - l.blockH - margin),
+    )
+    area.y += targetTop - baseTop
+  }
+
+  return area
 }
 
 function roundedRect(ctx, x, y, w, h, r) {
@@ -644,8 +706,9 @@ export function renderCover(ctx, state, img, options = {}) {
   ctx.fillStyle = s.frame === 'polaroid' ? '#FBF7EF' : '#0E0D0B'
   ctx.fillRect(0, 0, W, H)
 
-  const area = textArea(s, insets, W, H)
-  const l = layoutText(ctx, s, area, W, H)
+  const baseArea = textArea(s, insets, W, H)
+  const l = layoutText(ctx, s, baseArea, W, H)
+  const area = applyTextOffset(ctx, s, l, baseArea, W, H)
   const zone = textZone(s, area, l, imageRect)
   let luma = null
   const lumaNow = () => {

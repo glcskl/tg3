@@ -1,9 +1,61 @@
+export const FONT_GROUPS = ['Антиква', 'Гротеск', 'Геометрический', 'Моно', 'Плакатный', 'Рукописный']
+
 export const FONTS = [
-  { id: 'playfair', name: 'Playfair Display', note: 'журнальная антиква' },
-  { id: 'unbounded', name: 'Unbounded', note: 'широкий гротеск' },
-  { id: 'oswald', name: 'Oswald', note: 'узкий плакатный' },
-  { id: 'cormorant', name: 'Cormorant', note: 'тонкая антиква' },
-  { id: 'golos', name: 'Golos Text', note: 'нейтральный гротеск' },
+  { id: 'playfair', name: 'Playfair Display', family: 'Playfair Display', weight: 700, group: 'Антиква', note: 'журнальная антиква' },
+  { id: 'unbounded', name: 'Unbounded', family: 'Unbounded', weight: 600, group: 'Плакатный', note: 'широкий гротеск' },
+  { id: 'oswald', name: 'Oswald', family: 'Oswald', weight: 500, group: 'Плакатный', note: 'узкий плакатный' },
+  { id: 'cormorant', name: 'Cormorant Garamond', family: 'Cormorant Garamond', weight: 600, group: 'Антиква', note: 'тонкая антиква' },
+  { id: 'golos', name: 'Golos Text', family: 'Golos Text', weight: 600, group: 'Гротеск', note: 'нейтральный гротеск' },
+  { id: 'inter', name: 'Inter', family: 'Inter', weight: 600, group: 'Гротеск', note: 'нейтральный интерфейсный' },
+  { id: 'roboto', name: 'Roboto', family: 'Roboto', weight: 600, group: 'Гротеск', note: 'универсальный системный' },
+  { id: 'roboto-condensed', name: 'Roboto Condensed', family: 'Roboto Condensed', weight: 600, group: 'Плакатный', note: 'узкий гротеск' },
+  { id: 'roboto-slab', name: 'Roboto Slab', family: 'Roboto Slab', weight: 600, group: 'Антиква', note: 'засечки-бруски' },
+  { id: 'roboto-mono', name: 'Roboto Mono', family: 'Roboto Mono', weight: 600, group: 'Моно', note: 'моноширинный' },
+  { id: 'open-sans', name: 'Open Sans', family: 'Open Sans', weight: 600, group: 'Гротеск', note: 'мягкий гротеск' },
+  { id: 'montserrat', name: 'Montserrat', family: 'Montserrat', weight: 600, group: 'Гротеск', note: 'геометрический гротеск' },
+  { id: 'manrope', name: 'Manrope', family: 'Manrope', weight: 600, group: 'Гротеск', note: 'современный гротеск' },
+  { id: 'nunito', name: 'Nunito', family: 'Nunito', weight: 600, group: 'Гротеск', note: 'округлый гротеск' },
+  { id: 'nunito-sans', name: 'Nunito Sans', family: 'Nunito Sans', weight: 600, group: 'Гротеск', note: 'нейтральный округлый' },
+  { id: 'ubuntu', name: 'Ubuntu', family: 'Ubuntu', weight: 400, group: 'Гротеск', note: 'дружелюбный системный' },
+  { id: 'ubuntu-mono', name: 'Ubuntu Mono', family: 'Ubuntu Mono', weight: 400, group: 'Моно', note: 'системный моно' },
+  { id: 'pt-sans', name: 'PT Sans', family: 'PT Sans', weight: 400, group: 'Гротеск', note: 'гражданский гротеск' },
+  { id: 'pt-serif', name: 'PT Serif', family: 'PT Serif', weight: 400, group: 'Антиква', note: 'русская антиква' },
+  { id: 'pt-mono', name: 'PT Mono', family: 'PT Mono', weight: 400, group: 'Моно', note: 'официальный моно' },
+  { id: 'noto-sans', name: 'Noto Sans', family: 'Noto Sans', weight: 600, group: 'Гротеск', note: 'универсальный гротеск' },
+  { id: 'noto-serif', name: 'Noto Serif', family: 'Noto Serif', weight: 600, group: 'Антиква', note: 'универсальная антиква' },
+  { id: 'noto-sans-mono', name: 'Noto Sans Mono', family: 'Noto Sans Mono', weight: 600, group: 'Моно', note: 'универсальный моно' },
+  { id: 'ibm-plex-sans', name: 'IBM Plex Sans', family: 'IBM Plex Sans', weight: 600, group: 'Гротеск', note: 'деловой гротеск' },
+  { id: 'ibm-plex-serif', name: 'IBM Plex Serif', family: 'IBM Plex Serif', weight: 600, group: 'Антиква', note: 'деловая антиква' },
+  { id: 'ibm-plex-mono', name: 'IBM Plex Mono', family: 'IBM Plex Mono', weight: 600, group: 'Моно', note: 'деловой моно' },
+  { id: 'source-sans-3', name: 'Source Sans 3', family: 'Source Sans 3', weight: 600, group: 'Гротеск', note: 'редакционный гротеск' },
+  { id: 'source-serif-4', name: 'Source Serif 4', family: 'Source Serif 4', weight: 600, group: 'Антиква', note: 'редакционная антиква' },
+  { id: 'source-code-pro', name: 'Source Code Pro', family: 'Source Code Pro', weight: 600, group: 'Моно', note: 'кодовая классика' },
+  { id: 'rubik', name: 'Rubik', family: 'Rubik', weight: 600, group: 'Гротеск', note: 'мягкий геометрический' },
+  { id: 'fira-sans', name: 'Fira Sans', family: 'Fira Sans', weight: 600, group: 'Гротеск', note: 'открытый гротеск' },
+  { id: 'fira-code', name: 'Fira Code', family: 'Fira Code', weight: 600, group: 'Моно', note: 'моно с лигатурами' },
+  { id: 'geologica', name: 'Geologica', family: 'Geologica', weight: 600, group: 'Гротеск', note: 'технический гротеск' },
+  { id: 'onest', name: 'Onest', family: 'Onest', weight: 600, group: 'Гротеск', note: 'современный русский гротеск' },
+  { id: 'wix-madefor-display', name: 'Wix Madefor Display', family: 'Wix Madefor Display', weight: 600, group: 'Плакатный', note: 'широкий дисплейный' },
+  { id: 'cormorant-infant', name: 'Cormorant Infant', family: 'Cormorant Infant', weight: 600, group: 'Антиква', note: 'изящная антиква' },
+  { id: 'cormorant-sc', name: 'Cormorant SC', family: 'Cormorant SC', weight: 600, group: 'Антиква', note: 'капительная антиква' },
+  { id: 'cormorant-unicase', name: 'Cormorant Unicase', family: 'Cormorant Unicase', weight: 600, group: 'Антиква', note: 'универсальная антиква' },
+  { id: 'prata', name: 'Prata', family: 'Prata', weight: 400, group: 'Антиква', note: 'контрастная антиква' },
+  { id: 'yeseva-one', name: 'Yeseva One', family: 'Yeseva One', weight: 400, group: 'Антиква', note: 'декоративная антиква' },
+  { id: 'poiret-one', name: 'Poiret One', family: 'Poiret One', weight: 400, group: 'Геометрический', note: 'ар-деко' },
+  { id: 'comfortaa', name: 'Comfortaa', family: 'Comfortaa', weight: 600, group: 'Геометрический', note: 'округлый гротеск' },
+  { id: 'pacifico', name: 'Pacifico', family: 'Pacifico', weight: 400, group: 'Рукописный', note: 'ретро-скрипт' },
+  { id: 'marck-script', name: 'Marck Script', family: 'Marck Script', weight: 400, group: 'Рукописный', note: 'русский скрипт' },
+  { id: 'bad-script', name: 'Bad Script', family: 'Bad Script', weight: 400, group: 'Рукописный', note: 'дерзкий скрипт' },
+  { id: 'caveat', name: 'Caveat', family: 'Caveat', weight: 600, group: 'Рукописный', note: 'живой скрипт' },
+  { id: 'philosopher', name: 'Philosopher', family: 'Philosopher', weight: 400, group: 'Антиква', note: 'плакатная антиква' },
+  { id: 'spectral', name: 'Spectral', family: 'Spectral', weight: 600, group: 'Антиква', note: 'экранная антиква' },
+  { id: 'literata', name: 'Literata', family: 'Literata', weight: 600, group: 'Антиква', note: 'книжная антиква' },
+  { id: 'lora', name: 'Lora', family: 'Lora', weight: 600, group: 'Антиква', note: 'современная антиква' },
+  { id: 'merriweather', name: 'Merriweather', family: 'Merriweather', weight: 600, group: 'Антиква', note: 'газетная антиква' },
+  { id: 'alegreya', name: 'Alegreya', family: 'Alegreya', weight: 600, group: 'Антиква', note: 'литературная антиква' },
+  { id: 'alegreya-sans', name: 'Alegreya Sans', family: 'Alegreya Sans', weight: 400, group: 'Гротеск', note: 'литературный гротеск' },
+  { id: 'bitter', name: 'Bitter', family: 'Bitter', weight: 600, group: 'Антиква', note: 'сланцевые засечки' },
+  { id: 'jost', name: 'Jost', family: 'Jost', weight: 600, group: 'Геометрический', note: 'геометрический гротеск' },
 ]
 
 export const EFFECTS = [
@@ -222,6 +274,8 @@ export const BASE_STATE = {
   effect: 'shadow',
   position: 'bottom',
   align: 'left',
+  textOffsetX: 0,
+  textOffsetY: 0,
   frame: 'none',
   temp: 0.12,
   brightness: 1,
@@ -417,6 +471,7 @@ export const PRESETS = [
 ]
 
 export const presetById = (id) => PRESETS.find((p) => p.id === id) || PRESETS[0]
+export const fontById = (id) => FONTS.find((font) => font.id === id) || FONTS[0]
 export const photoById = (id) => PHOTOS.find((p) => p.id === id) || PHOTOS[0]
 export const formatById = (id) => FORMATS.find((f) => f.id === id) || FORMATS[0]
 export const formatOf = (state) => formatById(state?.format)

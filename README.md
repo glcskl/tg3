@@ -91,15 +91,16 @@ Pushes to `main` that touch `landing/` trigger `.github/workflows/deploy-landing
 
 ### Editor capabilities
 
-The editor tab (`#editor`) is organised into five sections:
+The editor tab (`#editor`) is organised into six sections:
 
 - **ИИ-сборка** — describe the cover in plain language, get a structured JSON plan, preview the rationale and apply it. A local demo planner works without a backend.
 - **Фото** — brightness, contrast, saturation, hue, blur, vignette, grain, overlay tint, plus look presets such as YouTube CTR, Кино and Неон.
-- **Текст** — fonts, size, line height, weight, alignment, rotation, letter spacing, gradient fill, independent stroke/shadow/glow, and title/subtitle blocks.
+- **Текст** — 55 local fonts, size, line height, alignment, rotation, letter spacing, gradient fill, independent stroke/shadow/glow, and title/subtitle blocks. Drag the text directly on the canvas or use the X/Y sliders for free 2D placement inside the frame.
+- **Шрифты** — searchable font library with live Cyrillic specimens, grouped by style (serif, sans, geometric, mono, display, script). All WOFF2 files and their licenses are stored in `landing/public/fonts/`.
 - **Слои** — reorder, hide, lock, set opacity and pick from nine blend modes for background, overlay, title and subtitle.
 - **Сетки** — safe-zone guides for YouTube, Shorts and TikTok, rule-of-thirds, crosshair and one-click centering.
 
-Formats cover 16:9 and 9:16; export is PNG or JPEG. State stays in `localStorage`, so a draft survives a reload.
+Formats cover 16:9 and 9:16; export is PNG or JPEG. Account/quota state stays in `localStorage`.
 
 ### AI proxy and invite-code access
 
